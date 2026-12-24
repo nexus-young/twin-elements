@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>{const u=navigator.userAgent,phone=/Android|iPhone|iPad|iPod|Mobile/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)||(!/Windows|CrOS/.test(u)&&matchMedia('(pointer: coarse)').matches);if(!phone&&!/^#(join-|phones$)/.test(location.hash))location.replace('desktop.html');document.documentElement.classList.toggle('computer',!phone);}</script>
 <title>Twin Elements</title>
 <meta name="description" content="A co-op puzzle game for two phones. Start a game, send the link and escape the temple together.">
 <link rel="icon" href="icon-64.png" sizes="64x64" type="image/png">
@@ -84,11 +85,12 @@ main{padding-top:18px}
 }
 @media(max-width:760px){.two canvas{height:210px}}
 @media(orientation:landscape) and (max-height:480px){header,.mid{min-height:100dvh}.mid{padding-bottom:20px}#lobby{padding-top:8px}.who canvas{height:34vh}.who{margin:8px 0}}
+.other{display:none}.computer .other{display:block}.other a{color:#fff}
 </style>
 </head>
 <body>
 <div id="home"><header><canvas id="poster" role="img" aria-label="Fire Boy in his Fire and Earth forms, Water Girl in her Water and Air forms"></canvas>
-<div class="mid"><h1>Twin Elements</h1><p>Two players, two phones, seven elements. Escape the temple together.</p><button id="create" class="go" disabled>Connecting…</button><div id="open"></div><p id="note" role="status" hidden></p></div></header>
+<div class="mid"><h1>Twin Elements</h1><p>Two players, two phones, seven elements. Escape the temple together.</p><button id="create" class="go" disabled>Connecting…</button><div id="open"></div><p id="note" role="status" hidden></p><p class="other"><a href="desktop.html">Play on one computer with a keyboard</a></p></div></header>
 <main><div class="how">
 <section><h2>Elements</h2>
 <h3 class="part">Part 1</h3><ul>
