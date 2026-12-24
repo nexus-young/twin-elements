@@ -48,7 +48,7 @@ export class Sound {
     events.on('pillar', ({ element }) => { this.noise(0.4, 0.06, 260); this.tone(NOTE[element], 0.3, NOTE[element] * 1.5, 0.05, 'sine'); });
     events.on('slimes', () => { this.tone(196, 0.35, 147, 0.13); this.tone(147, 0.5, 98, 0.13, 'triangle', 0.25); });
     events.on('tick', () => this.tone(880, 0.07, 880, 0.08, 'sine'));
-    events.on('runOver', ({ why }) => this.chime(why === 'time' ? [0, 4, 7, 12, 16, 19] : [12, 8, 5, 0], 0.13, 0.5));
+    events.on('runOver', () => this.chime([0, 4, 7, 12, 16, 19], 0.13, 0.5));
   }
 
   /** Browsers only allow sound after a press, so this runs on the first one. */

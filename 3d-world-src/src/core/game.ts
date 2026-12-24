@@ -160,7 +160,7 @@ export class Game {
     this.loose?.draw(blend);
     for (const p of this.paint) p.update(this.clock, dt);
     this.level?.update(this.clock, dt, spots, views); this.fight?.update(this.clock, dt, spots);
-    if (this.run) { this.templeGlow += (Math.min(1, this.run.points / 12) - this.templeGlow) * Math.min(1, dt * 2); this.temple?.(this.templeGlow); }
+    if (this.run) { this.templeGlow += (Math.min(1, (this.run.points[0] + this.run.points[1]) / 12) - this.templeGlow) * Math.min(1, dt * 2); this.temple?.(this.templeGlow); }
 
     stage.fit();
     const { w, h } = stage.size, { renderer } = stage;

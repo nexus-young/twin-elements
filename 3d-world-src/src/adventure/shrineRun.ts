@@ -26,7 +26,7 @@ export const arenaOf = (island: IslandDef): Arena => ({
   areas: {}, paths: [], rivers: [], parts: [], encounters: [], gems: [], objectives: [], exit: { x: 0, z: 0 }, reward: { id: 'finisher', name: '', about: '' },
 });
 
-/** One of the seven pillars. A burst of its own element beside it scores a point and sends it elsewhere. */
+/** One of the seven pillars. A burst of its own element beside it scores a point for that hero and sends it elsewhere. */
 export class Pillar implements Target {
   readonly radius = 1.1;
   readonly element: ElementId;
@@ -36,8 +36,9 @@ export class Pillar implements Target {
   next: { x: number; z: number };
   /** Seconds until it comes up again, or 0 while it stands. */
   away = 0;
-  /** How often it was woken. */
+  /** How often it was woken, and by whom the last time. */
   times = 0;
+  by: HeroId = 0;
   private solid;
 
   constructor(def: ShrineDef, private run: ShrineRun, private field: Field, physics: Physics) {
@@ -47,7 +48,7 @@ export class Pillar implements Target {
     this.rise();
   }
 
-  onHit(hit: Hit): void { if (hit.burst && hit.element === this.element && !this.away) this.run.wake(this); }
+  onHit(hit: Hit): void { if (hit.burst && !this.away && this.run.wakes(this, hit.element)) this.run.wake(this, hit.hero); }
 
   /** Goes down here, to come up at the spot in `next`. */
   sink(): void { this.away = AWAY; for (const c of this.solid) c.setEnabled(false); }
@@ -58,16 +59,18 @@ export class Pillar implements Target {
   }
 }
 
-/** Three minutes to wake as many pillars as possible, with slimes on the heroes' heels. With two devices the host's counts. */
+/** One against one: three minutes in which each hero wakes pillars for themselves, with slimes on the heels of both. With two devices the host's counts. */
 export class ShrineRun {
   readonly pillars: readonly Pillar[];
-  points = 0;
+  /** One point for each pillar, by hero. */
+  readonly points: [number, number] = [0, 0];
   /** Slimes beaten. */
   slimes = 0;
   left = RUN_TIME;
-  over: 'time' | 'hearts' | null = null;
+  over = false;
   private rnd: () => number;
   private reach: Set<string> | null = null;
+  private ways = new Map<Pillar, { times: number; far: Map<string, number> }>();
   private wait = 0;
   private after: HeroId = 0;
   private warned = false;
@@ -83,19 +86,25 @@ export class ShrineRun {
   /** Seconds since the start. */
   get passed(): number { return RUN_TIME - this.left; }
 
-  wake(p: Pillar): void {
+  /** Who is ahead, or null while it is a draw. */
+  get winner(): HeroId | null { const [a, b] = this.points; return a === b ? null : a > b ? 0 : 1; }
+
+  /** Whether a burst of this hero in this form wakes a pillar. The Electro pillar belongs to nobody, so there any form does. */
+  wakes(p: Pillar, form: ElementId): boolean { return p.element === 'electro' || p.element === form; }
+
+  wake(p: Pillar, by: HeroId): void {
     if (this.over) return;
-    this.points++; p.times++;
+    this.points[by]++; p.times++; p.by = by;
     p.next = this.spot(p);
     p.sink();
-    this.events.emit('shrine', { element: p.element, points: this.points, at: { ...p.position } });
+    this.events.emit('shrine', { element: p.element, by, at: { ...p.position } });
   }
 
-  end(why: 'time' | 'hearts'): void {
+  end(): void {
     if (this.over) return;
-    this.over = why;
+    this.over = true;
     this.a.monsters.clear(); this.a.dangers.clear();
-    this.events.emit('runOver', { points: this.points, why });
+    this.events.emit('runOver', { points: [...this.points], winner: this.winner });
   }
 
   step(dt: number): void {
@@ -107,7 +116,7 @@ export class ShrineRun {
     if (!this.warned && this.passed >= SLIMES_FROM) { this.warned = true; this.events.emit('slimes', {}); }
     if (!this.a.live) return;
     this.sendSlimes(dt);
-    if (this.left === 0) this.end('time');
+    if (this.left === 0) this.end();
   }
 
   /** One slime at a time, after each hero in turn. More of them, and sooner, as time goes by. */
@@ -144,6 +153,27 @@ export class ShrineRun {
     return reach;
   }
 
+  /** Where to walk next from here to get beside a pillar, or null if there is no way. */
+  way(p: Pillar, from: { x: number; z: number }): { x: number; z: number } | null {
+    let w = this.ways.get(p);
+    if (w?.times !== p.times) {
+      const far = new Map<string, number>(), { x, z } = p.position;
+      let edge: [number, number][] = [];
+      for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const q: [number, number] = [Math.round(x) + i, Math.round(z) + j]; if (this.walkable().has(q.join()) && Math.hypot(q[0] - x, q[1] - z) < 2.6) { far.set(q.join(), 0); edge.push(q); } }
+      for (let n = 1; edge.length; n++) { const next: [number, number][] = []; for (const [i, j] of edge) for (const q of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]] as [number, number][]) if (!far.has(q.join()) && this.walkable().has(q.join())) { far.set(q.join(), n); next.push(q); } edge = next; }
+      this.ways.set(p, (w = { times: p.times, far }));
+    }
+    const { far } = w, i = Math.round(from.x), j = Math.round(from.z), on = far.has(`${i},${j}`), reach = on ? 1 : 3;
+    let best: { x: number; z: number } | null = null, low = far.get(`${i},${j}`) ?? Infinity;
+    for (let a = -reach; a <= reach; a++) for (let b = -reach; b <= reach; b++) {
+      const n = far.get(`${i + a},${j + b}`);
+      // Slantwise only where both sides are free, so that corners aren't cut. Off the way, the nearest square will do.
+      if (n === undefined || (on ? n >= low || !far.has(`${i + a},${j}`) || !far.has(`${i},${j + b}`) : Math.hypot(a, b) >= low)) continue;
+      low = on ? n : Math.hypot(a, b); best = { x: i + a, z: j + b };
+    }
+    return best;
+  }
+
   /** Whether a pillar could stand here, whoever is around: level, clear of everything, and within reach on foot. */
   fits(x: number, z: number): boolean {
     const h = this.field.height(x, z);
@@ -160,23 +190,23 @@ export class ShrineRun {
   }
 
   // ---------- Two devices ----------
-  pack(): unknown[] { const r = (n: number) => Math.round(n * 100) / 100; return [this.points, this.slimes, r(this.left), this.over ?? 0, this.pillars.map((p) => [r(p.next.x), r(p.next.z), p.times])]; }
+  pack(): unknown[] { const r = (n: number) => Math.round(n * 100) / 100; return [[...this.points], this.slimes, r(this.left), this.over ? 1 : 0, this.pillars.map((p) => [r(p.next.x), r(p.next.z), p.times, p.by])]; }
 
   /** Takes over the host's challenge. Anything malformed is ignored. */
   follow(raw: unknown): void {
     if (!Array.isArray(raw) || !Array.isArray(raw[4]) || raw[4].length !== this.pillars.length) return;
     const [points, slimes, left, over, list] = raw as [unknown, unknown, unknown, unknown, unknown[]], num = (v: unknown, most: number): v is number => typeof v === 'number' && v >= 0 && v <= most;
-    if (!num(points, 1e4) || !num(slimes, 1e4) || !num(left, RUN_TIME)) return;
-    this.points = points; this.slimes = slimes;
+    if (!Array.isArray(points) || points.length !== 2 || !points.every((n) => num(n, 1e4)) || !num(slimes, 1e4) || !num(left, RUN_TIME)) return;
+    this.points[0] = points[0]; this.points[1] = points[1]; this.slimes = slimes;
     if (Math.abs(left - this.left) > 0.3) this.left = left;
     this.pillars.forEach((p, i) => {
       const q = list[i];
-      if (!Array.isArray(q) || !q.every((v) => typeof v === 'number' && Math.abs(v) < 1e4) || q.length !== 3 || q[2] <= p.times) return;
-      p.times = q[2]; p.next = { x: q[0], z: q[1] };
+      if (!Array.isArray(q) || !q.every((v) => typeof v === 'number' && Math.abs(v) < 1e4) || q.length !== 4 || q[2] <= p.times) return;
+      p.times = q[2]; p.by = q[3] ? 1 : 0; p.next = { x: q[0], z: q[1] };
       // On the first news, for example after a reload, it simply stands where it is.
-      if (this.met) { p.sink(); this.events.emit('shrine', { element: p.element, points, at: { ...p.position } }); } else p.rise();
+      if (this.met) { p.sink(); this.events.emit('shrine', { element: p.element, by: p.by, at: { ...p.position } }); } else p.rise();
     });
     this.met = true;
-    if (over === 'time' || over === 'hearts') this.end(over);
+    if (over === 1) this.end();
   }
 }

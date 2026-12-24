@@ -8,7 +8,7 @@ export const SAVE_KEY = 'twin-elements-3d:save-v1';
 export interface SaveData {
   bindings: Bindings;
   sound: boolean;
-  /** The most pillars woken in one challenge. */
+  /** The most pillars this player woke in one match. */
   pillars: number;
   /** Levels, gems to spend, upgrades and powers. */
   progress: Progress;

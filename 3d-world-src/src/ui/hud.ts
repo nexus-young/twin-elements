@@ -121,11 +121,13 @@ export class Hud {
     el.replaceChildren(...Array.from({ length: HEARTS }, (_, i) => { const t = document.createElement('template'); t.innerHTML = HEART; const h = t.content.firstElementChild!; h.classList.toggle('gone', i >= left); h.classList.toggle('broke', i >= left && i < before); return h; }));
   }
 
-  /** The clock and the points of the pillar challenge. */
+  /** The clock and both players' points in the pillar match. */
   private score(run: ShrineRun): void {
     hide($('#goal'), false); hide($('#boss'), true);
     put($('#goaltext'), clockText(Math.ceil(run.left)));
-    put($('#goalmore'), `${run.points} pillar${run.points === 1 ? '' : 's'}`);
+    const more = $('#goalmore'), [a, b] = run.points;
+    if (more.childElementCount !== 2) more.replaceChildren(...[0, 1].map((i) => { const s = document.createElement('em'); s.className = `side${i}`; return s; }));
+    put(more.children[0] as HTMLElement, `${HERO_NAMES[0]} ${a}`); put(more.children[1] as HTMLElement, `${b} ${HERO_NAMES[1]}`);
     $('#goal').classList.toggle('late', run.left <= 10);
   }
 

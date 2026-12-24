@@ -118,14 +118,14 @@ export class Adventure implements Den {
   prey(): readonly Hero[] { return this.o.heroes.filter((h) => h.vitals.up); }
   danger(d: DangerDef): void { this.note(['d', d]); this.addDanger(d); }
   private addDanger(d: DangerDef, late = 0): void { this.o.events.emit('danger', { danger: this.dangers.add(d, late) }); }
-  /** Whatever Water Girl hits, both heroes feel a little better. */
+  /** Whatever Water Girl hits, both heroes feel a little better. In the pillar match she only heals herself. */
   struck(by: HeroId): void {
     if (by !== WATER_GIRL || this.mendRest > 0) return;
     this.mendRest = MEND_REST;
     this.note(['m']); this.mend();
   }
   private mend(): void {
-    for (const i of this.mine) { const h = this.hero(i), v = h.vitals; if (v.up && v.health < v.max) { v.heal(MEND); this.o.events.emit('mended', { hero: i, at: h.position }); } }
+    for (const i of this.mine) { if (this.run && i !== WATER_GIRL) continue; const h = this.hero(i), v = h.vitals; if (v.up && v.health < v.max) { v.heal(MEND); this.o.events.emit('mended', { hero: i, at: h.position }); } }
   }
   hurtShown(m: Monster, damage: number, element: ElementId, weak: boolean): void { this.o.events.emit('monsterHurt', { at: { ...m.position, y: m.position.y + m.def.height }, damage, element, weak, boss: m.boss }); }
   shieldChanged(m: Monster): void { this.o.events.emit('bossShield', { name: m.def.name, needs: m.shield, at: { ...m.position } }); }
@@ -218,7 +218,7 @@ export class Adventure implements Den {
   /** A burst, as every device sees it. Water's heals. */
   bursted(element: ElementId, at: Vec3): void {
     if (element !== 'water') return;
-    for (const n of this.mine) { const h = this.hero(n); if (h.vitals.up && h.vitals.health < h.vitals.max && gap(h.position, at) < 5.5) { h.vitals.heal(HEAL); this.o.events.emit('healed', { hero: n, at: h.position }); } }
+    for (const n of this.mine) { const h = this.hero(n); if (this.run && n !== WATER_GIRL) continue; if (h.vitals.up && h.vitals.health < h.vitals.max && gap(h.position, at) < 5.5) { h.vitals.heal(HEAL); this.o.events.emit('healed', { hero: n, at: h.position }); } }
   }
 
   // ---------- Heroes ----------
@@ -238,8 +238,9 @@ export class Adventure implements Den {
     this.hurtHero(h.id, FALL_COST, null);
   }
 
-  /** Every knock-out costs one of the shared hearts. */
+  /** Every knock-out costs one of the shared hearts. The pillar match has none: there it only costs time. */
   private countHearts(): void {
+    if (this.run) return;
     for (const { id, vitals } of this.o.heroes) {
       if (!vitals.up && this.wasUp[id] && this.counts(id) && this.hearts) { this.hearts--; this.o.events.emit('heart', { hero: id, left: this.hearts }); }
       this.wasUp[id] = vitals.up;
@@ -249,16 +250,15 @@ export class Adventure implements Den {
   private lose(): void {
     if (this.over) return;
     this.dangers.clear();
-    if (this.run) this.run.end('hearts'); else { this.lost = true; this.o.events.emit('lost', {}); }
+    this.lost = true; this.o.events.emit('lost', {});
   }
 
   private rise(dt: number): void {
     if (this.over) return;
     const all = this.o.heroes;
-    if (all.every((h) => !h.vitals.up)) {
+    if (!this.run && all.every((h) => !h.vitals.up)) {
       // Both are down: the fight starts over and everyone goes back to the last camp.
       if (this.live && this.fighting) { this.monsters.clear(); this.dangers.clear(); this.fighting = null; }
-      if (this.live && this.run) { this.monsters.clear(); this.dangers.clear(); }
       this.between = 0;
       for (const i of this.mine) { const v = this.hero(i).vitals; v.down = Math.max(0.001, Math.min(v.down, 2.2) - dt); }
       if (this.mine.some((i) => this.hero(i).vitals.down > 0.02)) return;
@@ -270,7 +270,7 @@ export class Adventure implements Den {
       const h = this.hero(i), v = h.vitals, friend = all[i ? 0 : 1];
       if (v.up) continue;
       // A partner beside a fallen hero helps them up twice as fast.
-      v.down = Math.max(0, v.down - dt * (friend.vitals.up && gap(friend.position, h.position) < 3 ? 2 : 1));
+      v.down = Math.max(0, v.down - dt * (!this.run && friend.vitals.up && gap(friend.position, h.position) < 3 ? 2 : 1));
       if (v.down > 0) continue;
       if (this.o.land.liquidAt(h.position.x, h.position.y, h.position.z)) h.moveTo(h.safe);
       v.rise(0.6);

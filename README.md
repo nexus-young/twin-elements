@@ -3,7 +3,7 @@
 A co-op game for two, with two ways to play:
 
 - **Challenges**: the original 2D puzzle game, 32 temple levels. On a computer you share one keyboard. On phones, one player starts a game and sends the link, and the other opens it to join.
-- **3D World**: a 3D co-op adventure in three levels (Enchanted Forest, Crystal Temple, Volcanic Sanctuary) with monsters, element reactions, puzzles, bosses, gems, coins and upgrades (gems last 24 hours, upgrades one level), plus Seven Shrines, a three minute challenge on an island. Play alone (one hero, the other follows and helps), on one keyboard, or on two devices joined by a link or a code.
+- **3D World**: a 3D co-op adventure in three levels (Enchanted Forest, Crystal Temple, Volcanic Sanctuary) with monsters, element reactions, puzzles, bosses, gems, coins and upgrades (gems last 24 hours, upgrades one level), plus Seven Shrines, a three minute match of one against one on an island. Play alone (one hero, the other follows and helps), on one keyboard, or on two devices joined by a link or a code.
 
 Play: https://nexus-young.github.io/twin-elements/
 
@@ -41,7 +41,7 @@ Where things live in `src/`:
 - `combat`: elements, attacks, dangers, and `reactions.ts` with the seven reactions. Their pairs and numbers are those of the 2D game, and `tests/reactions.test.ts` reads `desktop.html` and fails if they differ.
 - `monsters/kinds.ts`: every monster and boss as data (health, patterns, phases, shields).
 - `puzzles/parts.ts`: plates, crystals, torches, coils, doors, bridges, lifts and blocks.
-- `adventure`: one visit to a level: its goals, the five shared hearts and Water Girl's healing. `shrineRun.ts` is the pillar challenge on the island, and `upgrades.ts` has progress and the shop.
+- `adventure`: one visit to a level: its goals, the five shared hearts and Water Girl's healing. `shrineRun.ts` is the 1 v 1 pillar match on the island (one point for each pillar to the hero who woke it, no shared hearts, and `characters/rival.ts` plays the other side for a single player), and `upgrades.ts` has progress and the shop.
 - `net`: two devices. Player 1's device runs the monsters and puzzles, and each device decides what hits its own hero.
 - `characters`, `cameras`, `controls`, `gems`, `world`, `saves`, `audio`, `ui`.
 

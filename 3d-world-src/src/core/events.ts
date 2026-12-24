@@ -15,14 +15,14 @@ export interface GameEvents {
   burst: { hero: HeroId; element: ElementId; at: Vec3 };
   fell: { hero: HeroId; into: 'lava' | 'water' | 'sea'; at: Vec3 };
   /** A pillar was woken. It sinks here and comes up somewhere else. */
-  shrine: { element: ElementId; points: number; at: Vec3 };
+  shrine: { element: ElementId; by: HeroId; at: Vec3 };
   /** A pillar has come up again. */
   pillar: { element: ElementId; at: Vec3 };
   /** Slimes begin to join the pillar challenge. */
   slimes: object;
   /** One of the last seconds of the challenge. */
   tick: { left: number };
-  runOver: { points: number; why: 'time' | 'hearts' };
+  runOver: { points: [number, number]; winner: HeroId | null };
   // ---------- Levels ----------
   attack: { hero: HeroId; element: ElementId; at: Vec3; yaw: number; big: boolean };
   hurt: { hero: HeroId; damage: number; at: Vec3 };

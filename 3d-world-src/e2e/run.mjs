@@ -95,7 +95,7 @@ const groups = {
     // A burst on the guest's device wakes the pillar on both, and it comes up in the same new place.
     await b.evaluate(() => { const q = game.run.pillars.find((o) => o.element === 'water').position; game.heroes[1].moveTo({ x: q.x, y: q.y - 0.8, z: q.z + 2.4 }); game.heroes[1].setElement('water'); }); await a.waitForTimeout(500); await b.evaluate(() => { game.heroes[1].burst(); game.duo.burst(); }); await a.waitForTimeout(2600);
     const pillars = (p) => p.evaluate(() => JSON.stringify([game.run.points, game.run.pillars.map((q) => [Math.round(q.position.x), Math.round(q.position.z), q.away])])), [pa1, pb1] = [await pillars(a), await pillars(b)];
-    check('two devices: a pillar counts and moves on both', pa1 === pb1 && pa1.startsWith('[1,'), `${pa1} ${pb1}`);
+    check('two devices: a pillar counts and moves on both', pa1 === pb1 && pa1.startsWith('[[0,1],'), `${pa1} ${pb1}`);
     // A ball pushed on one device moves on the other.
     await b.evaluate(() => { const t = game.loose.items[0].body.translation(); game.heroes[1].moveTo({ x: t.x + 1.4, y: t.y + 0.2, z: t.z }); }); await a.waitForTimeout(600); await b.evaluate(() => { game.heroes[1].cooldown = 0; game.heroes[1].burst(); game.duo.burst(); }); await a.waitForTimeout(3500);
     const ball = (p) => p.evaluate(() => { const t = game.loose.items[0].body.translation(), h = game.loose.items[0].home; return { x: t.x, y: t.y, z: t.z, gone: Math.hypot(t.x - h.x, t.z - h.z) }; }), [pa, pb] = [await ball(a), await ball(b)];
@@ -159,7 +159,7 @@ const groups = {
     check('2D: four stars to earn, and a card to press on each level', await p.locator('#levels li').first().locator('.stars').getAttribute('aria-label') === '3 of 4 stars' && await p.locator('#levels .card').count() === 8);
     check('2D: a new result is saved next to the old ones', save[2]?.stars > 0 && save[2].best > 0 && save[0].stars === 3 && save[4].best === 61.5, JSON.stringify(save));
     await p.goto(SITE + '3d-world/?test'); await ready(p);
-    await play(p); await p.evaluate(() => { game.run.wake(game.run.pillars[0]); game.run.left = 0.01; game.step(); }); await p.waitForSelector('#results:visible');
+    await play(p); await p.evaluate(() => { game.run.wake(game.run.pillars[0], 0); game.run.left = 0.01; game.step(); }); await p.waitForSelector('#results:visible');
     const all = await p.evaluate(() => ({ old: localStorage.getItem('twin-elements-v1'), keys: Object.keys(localStorage).sort() }));
     check('3D progress is saved apart, and the 2D save is untouched', all.old === JSON.stringify(save) && all.keys.join() === 'twin-elements-3d:save-v1,twin-elements-v1', all.keys.join());
     await p.goto(SITE + '3d-world/?test'); await ready(p); await begin(p); check('3D progress is still there after a reload', /Best: 1 pillar$/.test(await p.innerText('[data-level=island]')), await p.innerText('[data-level=island]'));
@@ -281,21 +281,38 @@ const groups = {
     await fall(2); await p.evaluate(() => tick(performance.now())); check('hearts: two knock-outs leave three', await p.locator('#hearts svg:not(.gone)').count() === 3); await shot(p, 'hearts-3');
     await p.evaluate(() => { window.first = game; }); await fall(3); await p.waitForFunction(() => game !== first && game.state === 'play', null, { timeout: 20000 });
     await steps(p, 3); await p.evaluate(() => tick(performance.now())); check('hearts: at none the level starts again, with five', await p.locator('#hearts svg:not(.gone)').count() === 5 && await p.evaluate(() => game.adventure.level.id === 'forest' && game.adventure.time < 1 && game.heroes.every((h) => h.vitals.health === h.vitals.max)));
-    await p.keyboard.press('Escape'); await p.click('#leavelevel'); await enter(p, 'island'); await calm(p); await steps(p, 60); await p.evaluate(() => tick(performance.now()));
-    check('challenge: the clock runs', /^2:5\d$/.test(await p.innerText('#goaltext')) && /0 pillars/.test(await p.innerText('#goalmore')), await p.innerText('#goaltext'));
+    await p.keyboard.press('Escape'); await p.click('#leavelevel'); await p.click('#seat1'); await enter(p, 'island'); await calm(p); await steps(p, 60); await p.evaluate(() => tick(performance.now()));
+    check('challenge: the clock runs', /^2:5\d$/.test(await p.innerText('#goaltext')) && /Fire Boy 0\s*0 Water Girl/.test(await p.innerText('#goalmore')) && !await p.isVisible('#hearts'), await p.innerText('#goaltext'));
     await p.evaluate(() => { const q = game.run.pillars.find((o) => o.element === 'fire').position; game.heroes[0].moveTo({ x: q.x + 2.2, y: q.y - 0.8, z: q.z }); }); await steps(p, 10); await p.evaluate(() => tick(performance.now())); await shot(p, 'challenge-pillar');
-    await p.keyboard.down('e'); await steps(p, 40); await p.keyboard.up('e'); await p.evaluate(() => tick(performance.now())); check('challenge: holding E beside the fire pillar scores a point', /1 pillar$/.test(await p.innerText('#goalmore'))); await shot(p, 'challenge-point'); await steps(p, 90); check('challenge: the pillar stands somewhere else', await p.evaluate(() => { const q = game.run.pillars.find((o) => o.element === 'fire').position; return Math.hypot(q.x + 18.5, q.z + 18.5) > 14; }));
+    await p.keyboard.down('e'); await steps(p, 40); await p.keyboard.up('e'); await p.evaluate(() => tick(performance.now())); check('challenge: holding E beside the fire pillar scores a point', /Fire Boy 1\s*\d+ Water Girl/.test(await p.innerText('#goalmore'))); await shot(p, 'challenge-point'); await steps(p, 90); check('challenge: the pillar stands somewhere else', await p.evaluate(() => { const q = game.run.pillars.find((o) => o.element === 'fire').position; return Math.hypot(q.x + 18.5, q.z + 18.5) > 14; }));
     await p.evaluate(() => { delete game.run.sendSlimes; game.run.left = 160; }); await steps(p, 420); await p.evaluate(() => { for (let i = 0; i < 40; i++) game.draw(0.05); }); await p.evaluate(() => tick(performance.now())); check('challenge: slimes come', await p.evaluate(() => game.adventure.monsters.list.length > 0)); await shot(p, 'challenge-slimes');
-    await p.evaluate(() => { game.run.left = 0.05; }); await steps(p, 6); await p.waitForSelector('#results:visible', { timeout: 9000 }); await p.evaluate(() => game.draw(0.1)); await shot(p, 'challenge-result');
-    check('challenge: the result shows the points and the record', /Time is up/.test(await p.innerText('#heading')) && /best/i.test(await p.innerText('#resultname')) && /Pillars\s*1/.test(await p.innerText('#resultlist')), await p.innerText('#resultlist'));
-    await p.click('#again'); await p.waitForFunction(() => game.state === 'play' && game.run.left > 175 && !game.run.points); await fall(5); await p.waitForSelector('#results:visible', { timeout: 9000 }); check('challenge: without hearts the game is over', /Game over/.test(await p.innerText('#heading')));
-    await p.click('#tolevels'); check('challenge: the best result is on the card', /Best: 1 pillar/.test(await p.innerText('[data-level=island]'))); await shot(p, 'challenge-card');
+    check('challenge: the computer plays for points too', await p.evaluate(() => game.run.points[1] > 0));
+    await p.evaluate(() => { game.run.points[1] = 0; game.run.left = 0.05; }); await steps(p, 6); await p.waitForSelector('#results:visible', { timeout: 9000 }); await p.evaluate(() => game.draw(0.1)); await shot(p, 'challenge-result');
+    check('challenge: the result shows the winner, both scores and the record', /^You win!$/.test(await p.innerText('#heading')) && /best/i.test(await p.innerText('#resultname')) && /Fire Boy\s*1\s*Water Girl\s*0/i.test(await p.innerText('#resultlist')), await p.innerText('#resultlist'));
+    await p.click('#again'); await p.waitForFunction(() => game.state === 'play' && game.run.left > 175 && !game.run.points.some(Boolean));
+    await p.keyboard.press('Tab'); check('challenge: a side can be chosen at the start', await p.evaluate(() => game.active === 1)); await fall(6); check('challenge: knock-outs do not end the match', await p.evaluate(() => !game.run.over));
+    await p.evaluate(() => { game.run.wake(game.run.pillars[0], 0); }); await p.keyboard.press('Tab'); check('challenge: but not once there is a score', await p.evaluate(() => game.active === 1) && /only change sides/.test(await p.innerText('#toast')));
+    await p.evaluate(() => { game.run.left = 0.02; }); await steps(p, 6); await p.waitForSelector('#results:visible', { timeout: 9000 }); check('challenge: a lost match names the winner', /^Fire Boy wins!$/.test(await p.innerText('#heading')), await p.innerText('#heading'));
+    await p.click('#tolevels'); check('challenge: the best result is on the card', /against the computer\s*Best: 1 pillar/.test(await p.innerText('[data-level=island]')));
+    await p.click('#seat2'); await enter(p, 'island'); await calm(p); await p.evaluate(() => { game.run.wake(game.run.pillars[0], 0); game.run.wake(game.run.pillars[1], 1); }); await steps(p, 5); await look(p); await p.evaluate(() => tick(performance.now())); check('challenge: two on one keyboard see both scores', /Fire Boy 1\s*1 Water Girl/.test(await p.innerText('#goalmore'))); await shot(p, 'challenge-split');
+    await p.evaluate(() => { game.run.left = 0.02; }); await steps(p, 6); await p.waitForSelector('#results:visible', { timeout: 9000 }); check('challenge: the same score is a draw', /draw/.test(await p.innerText('#heading')) && /1 pillar each/.test(await p.innerText('#resultname'))); await p.click('#tolevels'); await p.click('#seat1'); await shot(p, 'challenge-card');
     check('hearts and the challenge: no errors', !p.errors.length, p.errors.join()); await p.context().close();
   },
   async 'levels: touch'() {
     for (const [name, o] of [['sideways', PHONE], ['upright', TALL]]) {
       const p = await open(o, '3d-world/?test'); await ready(p); await play(p, 'forest');
       const hit = await p.evaluate(async () => { const el = document.querySelector('#t-attack'), at = { pointerId: 3, bubbles: true }; game.heroes[0].moveTo({ x: 0, y: game.adventure.height(0, -24), z: -24 }); for (let i = 0; i < 90; i++) game.step(); let n = 0; events.on('attack', () => n++); el.dispatchEvent(new PointerEvent('pointerdown', at)); for (let i = 0; i < 90; i++) game.step(); el.dispatchEvent(new PointerEvent('pointerup', at)); const held = n; for (let i = 0; i < 60; i++) { game.companion; game.step(); } return held; });
+      if (name === 'sideways') {
+        const helps = await p.evaluate(() => {
+          const el = document.querySelector('#t-switch'), at = { pointerId: 4, bubbles: true }, step = (n) => { for (let i = 0; i < n; i++) game.step(); };
+          for (const h of game.heroes) h.moveTo({ x: h.id * 1.5, y: game.adventure.height(0, -6), z: -6 }); step(40);
+          for (let i = 0; i < 2; i++) { el.dispatchEvent(new PointerEvent('pointerdown', at)); step(3); el.dispatchEvent(new PointerEvent('pointerup', at)); step(6); }
+          const electro = game.heroes.every((h) => h.element === 'electro'); document.querySelector('#t-hero').dispatchEvent(new PointerEvent('pointerdown', at)); const swapped = game.active === 1;
+          game.heroes[0].moveTo({ x: 0, y: game.adventure.height(0, -11), z: -11 }); game.heroes[1].moveTo({ x: 0, y: game.adventure.height(0, 0), z: 0 }); step(240); const [a, b] = game.heroes.map((h) => h.position);
+          document.querySelector('#t-hero').dispatchEvent(new PointerEvent('pointerdown', at)); return { electro, swapped, gap: Math.hypot(a.x - b.x, a.z - b.z) };
+        });
+        check('touch levels: the follower joins in for Electro', helps.electro); check('touch levels: the other hero can be played, and is followed', helps.swapped && helps.gap < 6, helps.gap.toFixed(1));
+      }
       check(`touch levels ${name}: holding the button keeps attacking`, hit >= 3, hit); await look(p); await apart(p, `touch levels ${name}`, '#hero0'); await shot(p, `level-touch-${name}`);
       await p.evaluate(() => { for (const h of game.heroes) h.moveTo({ x: h.id, y: game.adventure.height(0, -130), z: -130 }); for (let i = 0; i < 80; i++) game.step(); }); await look(p); check(`touch levels ${name}: the boss bar is shown`, await p.isVisible('#boss')); await apart(p, `touch levels ${name}, boss`, '#hero0'); await shot(p, `level-touch-boss-${name}`);
       check(`touch levels ${name}: no errors`, !p.errors.length, p.errors.join()); await p.context().close();
@@ -374,7 +391,7 @@ const groups = {
         for (; t < 900 && Math.hypot(h.position.x - x, h.position.z - z) > 2.6; t++) { h.step(me, Math.atan2(h.position.x - x, h.position.z - z), 1 / 60); physics.world.step(); }
         const reached = Math.hypot(h.position.x - x, h.position.z - z) < 2.7;
         const wrong = e === 'electro' ? (i ? 'water' : 'fire') : 'electro';
-        for (const el of [wrong, e]) { h.setElement(el); h.cooldown = 0; h.step({ ...me, y: 0, burst: true }, 0, 1 / 60); if (el === wrong && woken()) out.push(`${e} woke for ${wrong}`); }
+        for (const el of e === 'electro' ? [e] : [wrong, e]) { h.setElement(el); h.cooldown = 0; h.step({ ...me, y: 0, burst: true }, 0, 1 / 60); if (el === wrong && e !== 'electro' && woken()) out.push(`${e} woke for ${wrong}`); }
         if (!reached) out.push(`${e} not reached`); if (!woken()) out.push(`${e} not lit`);
       }
       return out;
@@ -429,11 +446,11 @@ const groups = {
     await down(4, sw); await up(4); await steps(p, 2); check('switch button changes element', (await heroes(p))[0].element === 'earth');
     const run = await mid('#t-sprint'); await down(1, stick); await move(1, { x: stick.x, y: stick.y + 45 }); await steps(p, 30); const slow = await p.evaluate(() => game.heroes[0].speed); await down(6, run); await up(6); await steps(p, 30); const fast = await p.evaluate(() => game.heroes[0].speed);
     check('the sprint button makes the hero run', fast > slow * 1.3, `${slow.toFixed(1)} ${fast.toFixed(1)}`); await look(p); await shot(p, 'touch-sprint'); await up(1); await steps(p, 60); check('sprinting stops with the stick', await p.evaluate(() => document.querySelector('#t-sprint').ariaPressed === 'false'));
-    for (let i = 0; i < 2; i++) { await down(4, sw); await up(4); await steps(p, 6); } check('in single player the follower joins in for Electro', (await heroes(p)).every((h) => h.element === 'electro')); await down(4, sw); await up(4); await steps(p, 2);
+    for (let i = 0; i < 2; i++) { await down(4, sw); await up(4); await steps(p, 6); } check('in the match the other side does not join in for Electro', (await heroes(p)).every((h) => h.element !== 'electro'));
     await down(5, burst); await steps(p, 8); await up(5); await steps(p, 4); check('a short press on burst does nothing', (await heroes(p))[0].cooldown === 0);
     await down(5, burst); await steps(p, 30); await up(5); check('holding burst bursts', (await heroes(p))[0].cooldown > 0);
     await p.tap('#t-hero'); await down(1, stick); await move(1, { x: stick.x + 45, y: stick.y }); const c = await heroes(p); await steps(p, 120); b = await heroes(p); await up(1);
-    check('the other hero can be played, and is followed', await p.evaluate(() => game.active === 1) && far(c[1], b[1]) > 5 && far(b[0], b[1]) < 6, `${far(c[1], b[1]).toFixed(1)} ${far(b[0], b[1]).toFixed(1)}`);
+    check('the other side can be played', await p.evaluate(() => game.active === 1) && far(c[1], b[1]) > 5, `${far(c[1], b[1]).toFixed(1)} ${far(b[0], b[1]).toFixed(1)}`);
     await look(p); await shot(p, 'touch-water');
     await apart(p, 'sideways', '#hero1');
     await p.tap('#pause'); await shot(p, 'touch-pause'); await p.tap('#resume'); check('touch: resumes', await p.waitForFunction(() => game.state === 'play', null, { timeout: 5000 }).then(() => true, () => false));

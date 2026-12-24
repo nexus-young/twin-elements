@@ -42,7 +42,9 @@ async function start(): Promise<void> {
   const [parts, first] = await Promise.all([loadHeroParts(), createPhysics()]);
   const sound = new Sound(events, store.data.sound), stage = new Stage(canvas, phone);
   const touch = phone ? new Touch($('#pad'), $('#stick'), { jump: $('#t-jump'), attack: $('#t-attack'), burst: $('#t-burst'), switch: $('#t-switch'), sprint: $('#t-sprint'), hero: $('#t-hero') }, canvas, () => otherHero()) : null;
-  const otherHero = () => { game.swapHero(); hud.toast(HERO_NAMES[game.active], 1); face0(); };
+  /** In the pillar match the heroes play against each other, so a side is chosen at the start, before the first point. */
+  const maySwap = () => mode === 'solo' && (!game.run || (game.run.passed < 20 && !game.run.points.some(Boolean)));
+  const otherHero = () => { if (!maySwap()) { hud.toast('You can only change sides at the start', 2); return; } game.swapHero(); hud.toast(HERO_NAMES[game.active], 1); face0(); };
   const hud = new Hud(events, touch?.burst ?? null, () => store.data.bindings, () => { const p = store.data.progress, a = game.adventure; expire(p); return [purseOf(p) + Math.max(0, a.purse - banked), p.coins + Math.max(0, a.coins - bankedCoins)]; });
 
   // ---------- Where we are ----------
@@ -73,7 +75,7 @@ async function start(): Promise<void> {
   };
   const levels = new LevelSelect(() => store.data.progress, () => store.data.pillars, () => store.save(), (where) => { if (chooser()) void enter(where, Math.floor(Math.random() * 1e9) + 1); });
   const drawLevels = () => {
-    levels.draw(chooser(), mode === 'duo');
+    levels.draw(chooser(), mode === 'duo', mode === 'solo');
     $('#seats').hidden = phone || mode === 'duo';
     for (const [q, m] of [['#seat1', 'solo'], ['#seat2', 'split']] as const) $(q).setAttribute('aria-pressed', String(mode === m));
   };
@@ -105,12 +107,12 @@ async function start(): Promise<void> {
     const next = await createPhysics();
     game.dispose(); physics = next; banked = bankedCoins = 0; place = where; upgraded = where !== 'island'; run = visit; heardZ = null;
     game = build(where); hud.use(game); game.begin(); game.partnerHere = !!lobby.session.mate;
-    panel(null); document.body.classList.toggle('split', mode === 'split');
+    panel(null); $('#hearts').hidden = !!game.run; document.body.classList.toggle('split', mode === 'split');
     $('#divider').hidden = mode !== 'split'; $('#t-hero').hidden = mode !== 'solo';
     playing(true); face0(); share();
     game.draw(1 / 60); $('#loading').hidden = true; busy = false; last = performance.now();
-    hud.toast(phone && innerHeight > innerWidth ? 'Turn your phone sideways for a wider view' : game.run ? 'Hold your burst beside a pillar of the same element' : game.adventure.level.name, game.run ? 4 : 3);
-    if (!phone && mode === 'solo') setTimeout(() => { if (run === visit && !away()) hud.toast('Press Tab to play as the other hero', 3); }, game.run ? 4400 : 3400);
+    hud.toast(phone && innerHeight > innerWidth ? 'Turn your phone sideways for a wider view' : game.run ? 'Most pillars wins! Hold your burst beside one of your element' : game.adventure.level.name, game.run ? 4 : 3);
+    if (!phone && mode === 'solo') setTimeout(() => { if (run === visit && !away()) hud.toast(game.run ? `Press Tab now to play as ${HERO_NAMES[game.active ? 0 : 1]} instead` : 'Press Tab to play as the other hero', 3); }, game.run ? 4400 : 3400);
     hear();
   };
 
@@ -119,7 +121,7 @@ async function start(): Promise<void> {
 
   // ---------- News from the world ----------
   events.on('switch', face0);
-  events.on('shrine', ({ element }) => hud.toast(`${ELEMENTS[element].name} pillar!`, 1.1));
+  events.on('shrine', ({ element, by }) => hud.toast(`${ELEMENTS[element].name} pillar for ${HERO_NAMES[by]}!`, 1.3));
   events.on('slimes', () => hud.toast('Slimes are coming!', 1.8));
   events.on('lost', () => {
     const visit = run;
@@ -127,16 +129,16 @@ async function start(): Promise<void> {
     // Player 2's device follows Player 1's.
     setTimeout(() => { if (run !== visit || !place || !chooser()) return; void enter(place, run + 1); if (menu.open) menu.close(); }, query.has('test') ? 50 : 2600);
   });
-  events.on('runOver', ({ points, why }) => {
-    const visit = run, a = game.adventure, record = points > store.data.pillars;
-    if (record) store.data.pillars = points;
+  events.on('runOver', ({ points }) => {
+    const visit = run, you = mode === 'split' ? null : game.active, best = you === null ? Math.max(...points) : points[you], record = best > store.data.pillars;
+    if (record) store.data.pillars = best;
     bank(); store.save(); keyboard.enabled = false;
-    hud.toast(why === 'time' ? 'Time is up!' : 'No hearts left!', 2);
+    hud.toast('Time is up!', 2);
     setTimeout(() => {
       if (run !== visit || !place) return;
-      showRun({ points, best: store.data.pillars, record, slimes: a.run!.slimes, hearts: a.hearts }, chooser());
+      const heading = showRun({ points, you, best: store.data.pillars, record, slimes: game.run!.slimes }, chooser());
       if (menu.open) menu.close();
-      panel('#results', why === 'time' ? 'Time is up' : 'Game over');
+      panel('#results', heading);
       ($('#again').hidden ? $('#tolevels') : $('#again')).focus({ preventScroll: true });
     }, query.has('test') ? 50 : 1800);
   });
@@ -144,7 +146,7 @@ async function start(): Promise<void> {
   events.on('electro', () => hud.toast('Electro for 20 seconds!'));
   events.on('tooFar', () => hud.toast('Stand closer together for Electro'));
   events.on('felled', ({ hero }) => hud.toast(`${HERO_NAMES[hero]} is down!`, 1.8));
-  events.on('regroup', () => hud.toast(game.run ? 'Back to the start. Keep going!' : 'Back to the last camp. Try again!', 3.4));
+  events.on('regroup', () => hud.toast('Back to the last camp. Try again!', 3.4));
   events.on('fightWon', ({ boss }) => { if (!boss) hud.toast('All clear!', 1.6); bank(); });
   events.on('found', bank);
   events.on('part', ({ part }) => { if (part.def.kind === 'chest' && part.on) { hud.toast(`A chest! +${part.def.coins} coins`); setTimeout(bank); } if (part.def.kind === 'camp' && part.on) hud.toast('Camp lit. You will come back here.', 2.2); });
@@ -261,6 +263,7 @@ async function start(): Promise<void> {
     if (game.state !== 'title' && !away()) {
       // With one hero to play, either player's keys charge the burst.
       const [a, b] = [keyboard.element[0].progress, keyboard.element[1].progress], most = Math.max(a, b), split = game.mode === 'split';
+      if (phone && game.run) { const no = !maySwap(); if ($('#t-hero').hidden !== no) $('#t-hero').hidden = no; }
       hud.update(split, split ? [a, b] : [most, most]);
     }
   };

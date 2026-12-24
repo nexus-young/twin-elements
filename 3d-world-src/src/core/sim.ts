@@ -2,6 +2,7 @@ import { Adventure } from '../adventure/adventure';
 import { arenaOf, ShrineRun } from '../adventure/shrineRun';
 import { boonsOf, freshProgress, type Boons } from '../adventure/upgrades';
 import { Companion } from '../characters/companion';
+import { Rival } from '../characters/rival';
 import { Hero } from '../characters/hero';
 import { Combat } from '../combat/combat';
 import { ELECTRO_REACH, ELECTRO_TIME, ElectroPact } from '../combat/electro';
@@ -17,6 +18,7 @@ import type { LooseThings } from '../world/loose';
 import { STEP, type Physics } from '../world/physics';
 import type { EventBus } from './events';
 import type { GameSystem, HeroId, Vec3 } from './types';
+import { random } from '../world/terrain';
 
 /** Two players on one screen, one player with a follower, or one of two devices. */
 export type Mode = 'split' | 'solo' | 'duo';
@@ -42,6 +44,8 @@ export class Sim {
   readonly intents: [Intent | null, Intent | null] = [null, null];
   readonly systems: GameSystem[] = [];
   readonly companion = new Companion();
+  /** Plays against a single player in the pillar match. */
+  readonly rival: Rival;
   /** The hero being played when there is one screen. */
   active: HeroId;
   mode: Mode;
@@ -53,6 +57,7 @@ export class Sim {
 
   constructor(private o: SimOptions) {
     const { physics, events, place } = o, tough = o.mode === 'solo' ? ALONE : 1;
+    this.rival = new Rival(random((o.seed ?? Math.floor(Math.random() * 1e9)) + 7));
     this.mode = o.mode; this.active = o.hero ?? 0;
     let field: Field, arena: Arena, spawns: readonly [Vec3, Vec3];
     if ('level' in place) {
@@ -77,7 +82,7 @@ export class Sim {
     this.heroes.forEach((h, i) => {
       const other = this.mode !== 'split' && i !== this.active;
       if (other && this.duo) { this.intents[i] = idle(); this.duo.step(dt, this.partnerHere); return; }
-      let ask = other ? this.companion.step(h, this.heroes[this.active], dt, adventure) : asks[i]!;
+      let ask = other ? adventure.run ? this.rival.step(h, adventure.run, adventure, dt) : this.companion.step(h, this.heroes[this.active], dt, adventure) : asks[i]!;
       this.intents[i] = ask;
       if (!h.vitals.up) ask = idle();
       const form = h.element, cooled = h.cooldown === 0;
@@ -87,7 +92,7 @@ export class Sim {
         adventure.tapped();
         if (this.pact.tap(h.id, this.time, form)) {
           adventure.doubleTapped(); this.duo?.doubleTap();
-          if (this.mode === 'solo') this.pact.note(h.id ? 0 : 1, this.time); // the follower joins in
+          if (this.mode === 'solo' && !adventure.run) this.pact.note(h.id ? 0 : 1, this.time); // the follower joins in
         }
       }
       if (ask.attack) adventure.attack(h.id, other ? HELPER : 1);
