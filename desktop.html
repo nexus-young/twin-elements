@@ -83,6 +83,7 @@ main .head h2{font-size:calc(42*var(--u));margin:0 0 calc(4*var(--u))}.head p{ma
 <div class="head"><img src="emblem.webp" width="116" height="116" alt=""><h2>Pick a level</h2><p>Play any level against the clock or take your time. Stars are for reaching both doors, finding every gem and never falling.</p></div>
 <h3 class="part">Part 1</h3><ol id="levels" class="levels"></ol>
 <h3 class="part">Part 2</h3><ol id="levels2" class="levels"></ol>
+<h3 class="part">Part 3</h3><ol id="levels3" class="levels"></ol>
 <div class="how">
 <section><h2>Elements</h2>
 <h3 class="part">Part 1</h3><ul>
@@ -538,6 +539,291 @@ const LEVELS=[
  start:[[4,13],[6,13]],exits:[[22,4],[24,4]],
  tips:[[16,14.2,'Make the reaction shown above the king'],[9,3,'Stay off the floor']]}
 ];
+// ---------- Part 3 ----------
+// These maps are drawn as pictures. Small letters are gems: f fire, e earth, d dendro, w water, a air, y cryo, t electro.
+// 1 2 start, X Y exits, B boulder. Any other letter or digit names a spot that the list under the map uses.
+const GEM={f:'fire',e:'earth',d:'dendro',w:'water',a:'air',y:'cryo',t:'electro'};
+function sketch(name,about,limit,picture,more){
+  const at={},L={part2:true,part3:true,name,about,limit,tiles:[],gems:[],rocks:[]};
+  picture.trim().split('\n').forEach((row,y)=>[...row.trim()].forEach((c,x)=>{
+    if('#LWTPvicF-CugZzHMI'.includes(c)){const l=L.tiles.at(-1);if(l&&l[0]==c&&l[2]==y&&l[3]==x-1)l[3]=x;else L.tiles.push([c,x,y,x,y]);}
+    else if(c in GEM)L.gems.push([GEM[c],x,y]);else if(c=='B')L.rocks.push([x,y]);else if(c!='.')at[c]=[x,y];}));
+  L.start=[at[1],at[2]];L.exits=[at.X,at.Y];return Object.assign(L,more(at));
+}
+LEVELS.push(
+sketch('Broken Terraces','Four crooked floors, two lifts',300,`
+################################
+#.................#............#
+#.....a.....f.....M............#
+#.................M......t.....#
+#.................M.....X..Y...#
+#...######TTT###################
+#.............#................#
+#..............................#
+#.....J..........K..B....G..w..#
+#...####PPPP#################..#
+#..............................#
+#.............d.......e........#
+#.........S...........A........#
+####...#####LLLLLL###########..#
+#..............................#
+#....#.........................#
+#.2.##..........y.......f....1.#
+#######TTT####WWWWW#############`,p=>({
+ lifts:[['b',29,30,13,9],['a',1,3,9,5]],plates:[['b',...p.A],['b',...p.G],['c',...p.K,1]],doors:[['c',14,7,8]],mills:[['a',...p.J,9]],
+ sprouts:[[...p.S,[[12,17,12]],9]],
+ foes:[['water',20,16,25,16,1.3],['leaf',19,12,27,12,1.4],['frost',21,8,27,8,1.2],['fire',20,4,23,4,1.8]],
+ tips:[[16.5,14.6,'Too wide for Fire Boy.\nFreeze it for him'],[9.5,10.7,'Dendro grows\na bridge'],[24,10.7,'Hold it, one rides'],[9.8,6.9,'Shields up'],[15.8,2,'Overloaded']]})),
+sketch('The Maze Below','Open doors for each other, all the way down',330,`
+################################
+#..............##..............#
+#.....d........##......a.......#
+#..............##..............#
+#.1............##............2.#
+######LLLL##...##...##WWWW######
+#..............##..............#
+#.f........A...##............D.#
+####..####################..####
+#..............##..............#
+#.........e..E.##.G...w........#
+#..#####TTTT####..###WWWW#######
+#..............##..............#
+#.......J..f...##.........K..a.#
+#####LLL##..#################..#
+#..............................#
+#.N.............X..Y.O......y..#
+########################WWW#####`,p=>({
+ plates:[['a',...p.A],['b',...p.D],['c',...p.E],['d',...p.G],['e',...p.N],['h',...p.O]],
+ doors:[['b',8,6,7],['a',22,6,7],['d',3,9,10],['c',20,9,10],['k',20,12,13],['t',9,12,13],['h',13,15,16],['e',23,15,16]],
+ torches:[['k',...p.J]],mills:[['t',...p.K,8]],
+ foes:[['frost',4,7,7,7,1],['fire',23,7,28,7,1.5],['leaf',5,10,7,10,1],['fire',25,10,29,10,1.6],['frost',10,13,14,13,1.2],['fire',21,13,25,13,1.4],['leaf',4,16,11,16,1.5],['fire',28,16,30,16,1]],
+ tips:[[12.5,1.6,'Your plate opens\nyour partner\'s door'],[27.9,11.5,'Air, but briefly'],[17.5,14,'Together again']]})),
+sketch('Twin Towers','Raise each other, floor by floor',330,`
+################################
+#..............................#
+#.a............................#
+#...........................e..#
+#.X..........................Y.#
+####WWWWWW####....####LLLLLL####
+#..............................#
+#..............................#
+#.....D....f...tt......y.......#
+############..####..############
+#..............##..............#
+#....d.........##..a...........#
+#.....E........##.........N....#
+#..###LLLL##..####..##WWWW###..#
+#..............##..............#
+#.....e........##........w.....#
+#...........1..##..2......A....#
+######TTT##############LLL######`,p=>({
+ lifts:[['a',1,2,17,13],['b',29,30,17,13],['c',12,13,13,9],['d',18,19,13,9]],
+ plates:[['a',...p.A],['b',...p.E],['d',...p.D]],mills:[['c',...p.N,9]],
+ foes:[['leaf',4,16,9,16,1.3],['water',20,16,24,16,1.4],['frost',3,12,6,12,1.2],['fire',25,12,28,12,1.2],['fire',3,8,9,8,1.5],['frost',21,8,28,8,1.5]],
+ movers:[[12,3,17,3,2,1.2]],
+ tips:[[21,14.4,'Hold it, your\npartner rides'],[7,9.8,'Now lift them'],[24.5,9.8,'Air turns it for\nthe other tower'],[15.5,6.6,'Leap up between\nthe towers'],[12,1.6,'Freeze, or shields up']]})),
+sketch('Crosswind Keep','Wind on one side, vines on the other',330,`
+################################
+#..#...........................#
+#.............y................#
+#...........................HH.#
+#......J......X..Y......f...HH.#
+#uu#######..######......####HH.#
+#uu#........#....#..........HH.#
+#uu#........#....#......d...HH.#
+#uu.........#....#........G.HH.#
+#uu.w.......######..########HH.#
+#uu.........................HH##
+#uu...O.....................HH.#
+#uu######...................HH.#
+#uu#........--......--......HH.#
+#uu.........................HH.#
+#uu.....e......t............HH.#
+#uu.........1.....2......A..HH.#
+######TTTTT#########WWWWW#######`,p=>({
+ lifts:[['m',18,19,9,5]],plates:[['a',...p.A],['b',...p.O],['c',...p.G]],doors:[['a',3,14,16],['b',27,14,16],['c',3,2,4]],mills:[['m',...p.J,10]],
+ foes:[['fire',20,16,23,16,1.4],['water',5,16,9,16,1.3],['leaf',20,8,24,8,1.2],['fire',4,4,8,4,1.4],['frost',21,2,21,4,1]],
+ tips:[[24.5,13.6,'Open the wind shaft'],[8,9.8,'Your turn to hold'],[22,6.4,'Hold the top\ndoor open'],[6.2,2,'Spin once your\npartner is on the lift']]})),
+sketch('Boulder Run','Three boulders, all the way to the bottom',360,`
+################################
+#..............................#
+#...e.......a..................#
+#..............................#
+#..........G.B.......D...2...1.#
+#..###.#########################
+#..............................#
+#...........d......w......f....#
+#.....E........B...............#
+##########LLLL###WWWW###.###..##
+#..............................#
+#....a.......y........f........#
+#................B......K......#
+#..########WWWWW####LLL#########
+#..............................#
+#.............e....d...........#
+#.O.......................X..Y.#
+###########TTTTTT###############`,p=>({
+ plates:[['c',...p.D],['c',...p.G],['e',...p.E,1],['g',...p.K,1],['h',...p.O,1]],doors:[['c',16,1,4],['e',8,6,8],['g',9,10,12],['h',7,14,16]],
+ foes:[['leaf',3,4,9,4,1.2],['frost',22,8,27,8,1.4],['fire',26,12,29,12,1.4],['water',18,16,23,16,1.6]],
+ tips:[[6.6,2,'Down you go'],[19,6.7,'Can ice carry it?'],[14,10.2,'Once more, together'],[14,14.2,'Only one of you\nlikes thorns']]})),
+sketch('Frozen Heart','Dig down through the ice',330,`
+################################
+#..............................#
+#.f.......................y....#
+#.............1..2.............#
+####iiiiii####IIII####WWWWWW####
+#........#............#........#
+#..............................#
+#..d........................w..#
+#......A..........S.....E......#
+#..#LLL####TT############WWWW..#
+#.........ii........FF.........#
+#..e......ii........FF......a..#
+#.........ii........FF.........#
+####TTTT#######IIII######PP#####
+#..............................#
+#.................t..t.........#
+#..X...K...............N....Y..#
+##################ZZZZ##########`,p=>({
+ plates:[['a',...p.A],['b',...p.S],['b',...p.E]],doors:[['b',9,6,8],['a',22,6,8],['h',9,14,16],['r',24,14,16]],torches:[['r',...p.K]],mills:[['h',...p.N,8]],
+ foes:[['frost',11,8,16,8,1.3,{chase:true}],['leaf',26,8,28,8,1],['frost',3,12,8,12,1.3,{chase:true}],['fire',22,12,29,12,1.6],['frost',13,12,18,12,1.5,{chase:true}],['guard',10,16,11,16,.6]],
+ tips:[[15.5,1.5,'Melt your way down'],[7,1.6,'Thin ice'],[18.5,6.6,'One waits, one goes'],[15.5,10.8,'Again, together'],[21,14,'Air first']]})),
+sketch('Vine Vaults','Leaves, vines and flowers',330,`
+################################
+#..............................#
+#.....a...............f........#
+#..............................#
+#...........G.....KQ......X..Y.#
+#...##LLLL##########WWWWWW######
+#...............vv.............#
+#......w........vv...........d.#
+#...............vv.............#
+#...............vv.............#
+#..R........O...vv.........HH..#
+####PPPPPPP###########...##HH###
+#..........................HH..#
+#.........y..........t...t.HH..#
+#..........................HH..#
+#....................e.........#
+#.1..2S............#############
+########WWWWWWWT################`,p=>({
+ sprouts:[[...p.S,[[8,14,15]],7],[...p.O,[[4,10,10]],9],[...p.R,[[2,3,9],[1,2,7]],9],[...p.Q,[[20,25,4]],7]],
+ plates:[['b',...p.G],['b',...p.K]],doors:[['b',15,1,4]],
+ foes:[['fire',16,16,18,16,.8],['leaf',18,10,21,10,1.2],['frost',5,8,5,10,1],['leaf',8,3,8,4,1],['water',20,3,25,3,1.6]],
+ tips:[[6.5,13.6,'Leaves wither.\nKeep moving'],[23.5,12.4,'Bloom, then bounce'],[12.6,7,'Dendro slips through,\nFire clears the way'],[2.6,2,'Leaf steps'],[13,2,'Help each other\npast the door'],[18.7,1.5,'Strike the slime\nfrom here']]})),
+sketch('Power Grid','Nine rooms, one circuit',360,`
+################################
+#.........#..........#......gQg#
+#...a.....#..........#......ggg#
+#......w.......................#
+#..............................#
+#...........J......J..........y#
+##..#TTT#####PPPPPP####..##LLL##
+#.....z...#..........#...M.....#
+#.....z...#..........#...M.....#
+#.....z..............#...M.....#
+#d....z..............#...M.N...#
+#.....z.K....X....Y..#...M.....#
+############################..##
+#.........#..........#.........#
+#..............................#
+#.......S....t....t......f.....#
+#.1.2......O...................#
+###########ZZZZZZZZZZ###########`,p=>({
+ coils:[['a',...p.S],['b',...p.O,9],['c',...p.N,10],['d',...p.Q],['e',12,5,12],['e',19,5,12],['f',...p.K,8]],
+ doors:[['a',10,14,16],['b',21,14,16],['d',21,3,5],['e',10,3,5],['f',10,9,11]],lifts:[['c',23,24,12,6]],movers:[[13,5,17,5,2,1.6]],
+ foes:[['water',13,16,18,16,1.5],['guard',24,16,27,16,1.2],['leaf',27,5,29,5,1],['frost',15,3,15,5,1],['fire',5,5,7,5,1],['frost',12,11,19,11,1.4,{chase:true}]],
+ tips:[[5.6,13.6,'Room by room,\ncoil by coil'],[24.5,13.6,'Blast the guard,\nthen leap up'],[27.3,7.6,'Metal again'],[26,1.5,'Chain it\nthrough the cage'],[15.5,1.5,'Two coils at once'],[4,7.6,'Stay charged']]})),
+sketch('Blackout','A spiral in the dark',360,`
+################################
+#..............................#
+#..............................#
+#.1..2....f...............w....#
+#######LLLL#########WWWW####...#
+#...........gJg....v.......#...#
+#.e.........ggg....v.......#...#
+#...K..............v....Q..#...#
+#.....S........a...v.......#...#
+#..#########PPPPPP######...#.y.#
+#..#.......................#...#
+#..#.......................#...#
+#..#...X..Y..........d.....#...#
+#..#########################...#
+#.................II...........#
+#.................II...........#
+#..O...t..........II...........#
+#############################LL#`,p=>({dark:true,
+ torches:[['k',...p.J],['q',...p.K],['q',...p.Q],['q',16,12]],lifts:[['m',1,2,17,9]],plates:[['m',...p.O],['m',...p.S]],doors:[['k',16,1,3],['q',12,10,12]],
+ foes:[['frost',18,3,26,3,1.4],['fire',20,16,26,16,1.5],['guard',9,16,14,16,1.2],['leaf',7,8,10,8,1.1],['water',15,12,22,12,1.4]],
+ tips:[[13.5,1.4,'A caged torch below.\nSwirl reaches it'],[22.5,1.6,'Hug the left wall\non the way down'],[21.5,14,'Melt'],[4.8,13.7,'One lifts, one rides'],[14.5,7.1,'Shields up'],[25,5.6,'Light every torch']]})),
+sketch('Clockwork','Nothing here stands still',360,`
+################################
+#..............................#
+#..............................#
+#.f...................a......y.#
+#...G..........................#
+##########....X..Y......########
+#............######............#
+#............######............#
+#...........................A..#
+#...........................####
+#...............d..............#
+#......e.....t....t.....w......#
+#.1..........................2.#
+####.........######.........####
+#............######............#
+#............######............#
+#............######............#
+#PPPPPPPPPPPP######PPPPPPPPPPPP#`,p=>({
+ movers:[[4,13,7,13,3,1.2],[23,13,22,13,3,.5],[26,13,26,9,2,1.2]],
+ lifts:[['a',10,11,13,5],['b',20,21,13,5]],plates:[['a',...p.A],['b',...p.G]],
+ foes:[['leaf',9,9,9,12,1.2],['fire',22,9,22,12,1.2],['frost',13,5,18,5,1.4],['fire',6,4,9,4,1],['frost',25,4,28,4,1.2]],
+ tips:[[6.5,10,'Wait for it'],[15.5,8.6,'A partner lifts you\nfrom far away'],[27,6.6,'Up, then across'],[15.5,2.6,'Mind the gap']]})),
+sketch('Rising Fury','The poison is coming. Climb!',150,`
+################################
+#..............................#
+#.........t..t......a..........#
+#.........................X..Y.#
+#...#####ZZZZZ####PPPP##########
+#..........I................Huu#
+##.........I................Huu#
+#################.....w.....Huu#
+#...............#...........Huu#
+#................####WWWW###Huu#
+#.................M.........Huu#
+#.................M.....e..dHuu#
+#..............y..M.........Huu#
+#.................M..##TTT######
+#.........f.......M..###########
+#............###################
+#.1.2........###################
+########LLLL####################`,p=>({flood:{wait:18,rate:4.2},
+ foes:[['frost',14,14,17,14,1.2],['fire',25,8,18,8,1.4],['leaf',13,6,15,6,1],['frost',5,3,8,3,1.4],['leaf',23,3,23,1,1]],
+ tips:[[5,13.8,'No time to rest'],[16,10.4,'Blast it'],[25.5,10.15,'Wind for one,\nvine for the other'],[11,1.6,'Electro runs across'],[17.3,1.9,'Shields up']]})),
+sketch('Storm Twins','Two kings, eight reactions',420,`
+################################
+#..............................#
+#..............................#
+#.d..........................y.#
+#............X....Y............#
+#.....----.##########.----.....#
+#..............................#
+#----......................----#
+#..............tt..............#
+#....----..............----....#
+#.f..........................w.#
+#.........---......---.........#
+#..............1.2.............#
+#.--------...######...--------.#
+#............######............#
+#.........---######---.........#
+#..e.........######.........a..#
+################################`,p=>({
+ doors:[['k',11,1,4],['k',20,1,4]],movers:[[13,9,17,9,2,1.3]],
+ foes:[['king',3,16,10,16,1.2,{id:'k',needs:['Melt','Bloom','Overloaded','Swirl']}],['king',21,16,28,16,1.2,{id:'k',needs:['Swirl','Crystallize','Electro-Charged','Vaporize']}],
+  ['frost',3,12,8,12,1.2],['fire',23,12,28,12,1.2],['leaf',12,6,19,6,1.6]],
+ tips:[[15.5,10.2,'Break four shields\non each king'],[5.5,10.9,'Do what the crown shows'],[15.5,1.9,'Both kings must fall']]})),
+);
 </script>
 <script>
 // Character heads, cut out of the reference picture.
@@ -739,7 +1025,7 @@ function drawWorld(c,W,t,layer,fx,bare){
     c.beginPath();c.moveTo(e.x-29,e.y);c.lineTo(e.x-29,e.y-46);c.arc(e.x,e.y-46,29,Math.PI,0);c.lineTo(e.x+29,e.y);c.closePath();paint(c,'#b9b1a0',INK,4);
     c.beginPath();c.moveTo(e.x-20,e.y);c.lineTo(e.x-20,e.y-45);c.arc(e.x,e.y-45,20,Math.PI,0);c.lineTo(e.x+20,e.y);c.closePath();const g=c.createLinearGradient(0,e.y-66,0,e.y);g.addColorStop(0,cs[1]);g.addColorStop(1,e.on>0?cs[0]:cs[1]);paint(c,g,INK,3);
     c.fillStyle=e.on>0?'#fff':cs[0];glyph(c,i?'water':'fire',e.x,e.y-40,13);});
-  if(!bare)for(const [x,y,s] of W.def.tips||[])s.split('\n').forEach((l,i)=>words(c,l,x*T,y*T+i*21,17,'#f4f1e8'));
+  if(!bare)(W.def.tips||[]).forEach(([x,y,s],n)=>{c.globalAlpha=hint(W,fx,n);if(c.globalAlpha>.02)s.split('\n').forEach((l,i)=>words(c,l,x*T,y*T+i*21,17,'#f4f1e8'));});c.globalAlpha=1;
   // tiles that move or change
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
     const m=at(x,y),X=x*T,Y=y*T,k=W.tick[x+','+y];
@@ -783,10 +1069,23 @@ function drawWorld(c,W,t,layer,fx,bare){
   }
   if(W.flood&&W.flood.y<ROWS*T){c.globalAlpha=.86;liquid(c,'P',0,1280,W.flood.y,722,t);c.globalAlpha=1;}
   if(fx)fx.draw(c);
-  if(W.def.dark)night(c,W,t);
+  if(W.def.dark)night(c,W,t,fx);
 }
 let nightCv;
-function night(c,W,t){
+// Part 3 hints stay hidden until a character reaches the spot, and fade again behind them. Returns how visible hint n is.
+function hint(W,fx,n){
+  if(!W.def.part3||!fx)return 1;
+  const [x,y]=W.def.tips[n],near=W.players.some(p=>!p.dead&&Math.abs(p.x+14-x*T)<3.4*T&&p.y+23-y*T>-.8*T&&p.y+23-y*T<3.7*T);
+  return fx.hints[n]=Math.max(0,Math.min(1,(fx.hints[n]||0)+(near?.07:-.035)));
+}
+// The Part 3 clock always runs: up from zero, or down when the level is timed.
+function runClock(c,W,left,size){
+  const s=Math.max(0,left==null?Math.floor(W.time/60):Math.ceil(left)),two=n=>String(n).padStart(2,'0'),low=left!=null&&left<15&&(W.time>>4)%2;
+  c.beginPath();c.roundRect(640-size*2.35,2,size*4.7,37,18);paint(c,'#1d1b22',low?'#ff6a4a':'#ffd84f',3);
+  const x=640-size*1.6;c.beginPath();c.arc(x,21,size*.4,0,TAU);paint(c,'#f7f3e8',INK,2.5);c.beginPath();c.moveTo(x,21-size*.25);c.lineTo(x,21);c.lineTo(x+size*.18,21);c.strokeStyle=INK;c.lineWidth=2.5;c.stroke();
+  words(c,`${two(s/60|0)}:${two(s%60)}`,640+size*.45,22,size,low?'#ff6a4a':'#fff');
+}
+function night(c,W,t,fx){
   nightCv??=Object.assign(document.createElement('canvas'),{width:640,height:360});const n=nightCv.getContext('2d');
   n.setTransform(.5,0,0,.5,0,0);n.globalCompositeOperation='source-over';n.clearRect(0,0,1280,720);n.fillStyle='rgba(8,7,16,.93)';n.fillRect(0,0,1280,720);n.globalCompositeOperation='destination-out';
   const lamp=(x,y,r,a=1)=>{const g=n.createRadialGradient(x,y,r*.15,x,y,r);g.addColorStop(0,`rgba(0,0,0,${a})`);g.addColorStop(1,'rgba(0,0,0,0)');n.fillStyle=g;n.fillRect(x-r,y-r,r*2,r*2);};
@@ -795,11 +1094,11 @@ function night(c,W,t){
   for(const o of W.coils)lamp(o.x,o.y,o.on?200:50,.8);for(const f of W.foes)if(!f.dead)lamp(f.x+17,f.y+12,f.type=='fire'?100:52,.7);
   W.exits.forEach(e=>lamp(e.x,e.y-30,80,.7));W.gems.forEach(g=>g.got||lamp(g.x,g.y,45,.6));
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){const m=W.map[y][x];if(m in GOO||m=='Z')lamp(x*T+20,y*T+8,m=='L'?95:60,.6);}
-  for(const [x,y] of W.def.tips)lamp(x*T,y*T+10,150,.55);
+  W.def.tips.forEach(([x,y],n)=>{const a=hint(W,fx,n);if(a>0)lamp(x*T,y*T+10,150,.55*a);});
   c.drawImage(nightCv,0,0,1280,720);
 }
 class Effects{
-  constructor(){this.p=[];this.rings=[];this.says=[];this.marks=[];}
+  constructor(){this.p=[];this.rings=[];this.says=[];this.marks=[];this.hints=[];}
   burst(x,y,col,n,v=4,g=.12,up=0){for(let i=0;i<n&&this.p.length<500;i++){const a=Math.random()*TAU,s=Math.random()*v;this.p.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-up,l:1,d:.02+Math.random()*.03,c:Array.isArray(col)?col[i%col.length]:col,r:2+Math.random()*4,g});}}
   ring(x,y,r,c){this.rings.push({x,y,r,c,k:0});}
   say(x,y,t,c){this.says.push({x:Math.max(110,Math.min(1170,x)),y:Math.max(70,y),t,c,k:0});}
@@ -830,7 +1129,7 @@ const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save));}catch{}};
 const $=s=>document.querySelector(s),clock=s=>{s=Math.max(0,Math.ceil(s));return `${s/60|0}:${String(s%60).padStart(2,'0')}`;};
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---------- Game ----------
-const PART1=LEVELS.findIndex(l=>l.part2);
+const PART1=LEVELS.findIndex(l=>l.part2),PART3=LEVELS.findIndex(l=>l.part3);
 const G={state:'home',W:null,n:0,timed:false,fx:new Effects(),shake:0,t:0};
 const cv=$('#game'),cx=cv.getContext('2d');let layer=null;
 const down=new Set(),swaps=[false,false];
@@ -869,21 +1168,21 @@ function box(title,body,buttons){
   [...$('#boxbtn').children].forEach((b,i)=>b.addEventListener('click',buttons[i][1]));
   $('#box').hidden=false;$('#boxbtn button').focus({preventScroll:true});
 }
-function pause(){G.state='pause';down.clear();box('Paused',`<p>${LEVELS[G.n].name}, ${G.timed?clock(LEVELS[G.n].limit-G.W.time/60)+' left':'no timer'}</p>`,[['Keep playing',resume],['Restart',()=>play(G.n,G.timed)],['All levels',home]]);}
+function pause(){G.state='pause';down.clear();box('Paused',`<p>${LEVELS[G.n].name}, ${G.timed?clock(LEVELS[G.n].limit-G.W.time/60)+' left':LEVELS[G.n].part3?clock(Math.floor(G.W.time/60))+' so far':'no timer'}</p>`,[['Keep playing',resume],['Restart',()=>play(G.n,G.timed)],['All levels',home]]);}
 function resume(){$('#box').hidden=true;document.activeElement?.blur();G.state='play';}
 function home(){G.state='home';G.W=null;$('#play').hidden=true;$('#home').hidden=false;cards();const at=document.querySelector(`button[data-n="${G.n}"]`);G.n>=PART1&&at?at.scrollIntoView({block:'center'}):scrollTo(0,0);}
 function mute(){Snd.on=!Snd.on;$('#mute').textContent=Snd.on?'Sound on':'Sound off';$('#mute').setAttribute('aria-pressed',Snd.on);}
 const star=(on)=>`<svg viewBox="0 0 24 24" class="${on?'on':''}" aria-hidden="true"><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1-6.3-3.6-6.3 3.6 1.5-7.1L1.8 9.4 9 8.6z"/></svg>`;
 function win(){
   const W=G.W,L=LEVELS[G.n],s=W.time/60,got=W.gems.filter(g=>g.got).length,marks=[true,got==W.gems.length,W.falls==0],k=marks.filter(Boolean).length;
-  const o=save[G.n]??={stars:0};o.stars=Math.max(o.stars,k);if(G.timed)o.best=Math.min(o.best??1e9,s);else o.free=true;store();
+  const o=save[G.n]??={stars:0};o.stars=Math.max(o.stars,k);if(G.timed||L.part3)o.best=Math.min(o.best??1e9,s);if(!G.timed)o.free=true;store();
   G.state='win';[0,4,7,12].forEach((n,i)=>setTimeout(()=>Snd.tone(392*2**(n/12),.35,'triangle',.14),i*110));
   setTimeout(()=>{if(G.state!='win')return;const last=G.n==LEVELS.length-1;
-    box(last?'The Storm King has fallen!':G.n==PART1-1?'Part 1 complete!':'Level complete',`<div class="stars big" role="img" aria-label="${k} of 3 stars">${marks.map(star).join('')}</div>
+    box(last?'The storm is over!':G.n==PART3-1?'The Storm King has fallen!':G.n==PART1-1?'Part 1 complete!':'Level complete',`<div class="stars big" role="img" aria-label="${k} of 3 stars">${marks.map(star).join('')}</div>
     <p>${['Reached the doors','All gems','No falls'].map((t,i)=>`<span class="${marks[i]?'yes':'no'}">${t}${i==1?` (${got}/${W.gems.length})`:i==2&&W.falls?` (${W.falls})`:''}</span>`).join('')}</p><p>${G.timed?`${clock(L.limit-s)} left on the clock`:`Finished in ${clock(s)}`}</p>`,
-    [...(last?[]:[[G.n==PART1-1?'Start Part 2':'Next level',()=>play(G.n+1,G.timed)]]),['Play again',()=>play(G.n,G.timed)],['All levels',home]]);},900);
+    [...(last?[]:[[G.n==PART1-1?'Start Part 2':G.n==PART3-1?'Start Part 3':'Next level',()=>play(G.n+1,G.timed)]]),['Play again',()=>play(G.n,G.timed)],['All levels',home]]);},900);
 }
-function lose(title,text){G.state='lose';down.clear();Snd.tone(220,.6,'sawtooth',.08,70);setTimeout(()=>{if(G.state=='lose')box(title,`<p>${text}</p>`,[['Try again',()=>play(G.n,G.timed)],...(G.timed?[['Play without timer',()=>play(G.n,false)]]:[]),['All levels',home]]);},700);}
+function lose(title,text){G.state='lose';down.clear();Snd.tone(220,.6,'sawtooth',.08,70);setTimeout(()=>{if(G.state=='lose')box(title,`<p>${text}</p>`,[['Try again',()=>play(G.n,G.timed)],...(G.timed?[[LEVELS[G.n].part3?'Play with no limit':'Play without timer',()=>play(G.n,false)]]:[]),['All levels',home]]);},700);}
 
 const TINT={fire:['#ff5a1f','#ffc23a'],earth:['#f0b02c','#9b6b3e'],dendro:['#7ddc5a','#2f8f2c'],cryo:['#dff8ff','#8fdcf5'],electro:['#c78bff','#f6dcff'],water:['#22b4ff','#b4ecff'],air:['#ffffff','#c4e6ee']};
 function react(e){
@@ -925,8 +1224,9 @@ function hud(c,W){
     els.forEach((el,i)=>badge(c,el,x+dir*(36+i*gap),20,el==cur?16:12,el==cur));words(c,FORMS[cur].name,x+dir*(20+els.length*gap),21,19,COL[cur],dir>0?'left':'right');};
   row(32,'E',W.players[0],1);row(1248,'/',W.players[1],-1);
   const left=LEVELS[G.n].limit-W.time/60,got=W.gems.filter(g=>g.got).length;
-  words(c,G.timed?clock(left):'No timer',590,21,G.timed?26:18,G.timed&&left<15&&(W.time>>4)%2?'#ff6a4a':'#fff');
-  c.save();c.translate(672,20);c.beginPath();c.moveTo(0,-11);c.lineTo(11,-2);c.lineTo(0,11);c.lineTo(-11,-2);c.closePath();paint(c,'#ffd84f',INK,3);c.restore();words(c,`${got}/${W.gems.length}`,692,21,22,'#fff','left');
+  if(W.def.part3){runClock(c,W,G.timed?left:null,28);c.translate(66,0);}
+  else words(c,G.timed?clock(left):'No timer',590,21,G.timed?26:18,G.timed&&left<15&&(W.time>>4)%2?'#ff6a4a':'#fff');
+  c.save();c.translate(672,20);c.beginPath();c.moveTo(0,-11);c.lineTo(11,-2);c.lineTo(0,11);c.lineTo(-11,-2);c.closePath();paint(c,'#ffd84f',INK,3);c.restore();words(c,`${got}/${W.gems.length}`,692,21,22,'#fff','left');if(W.def.part3)c.translate(-66,0);
 }
 let last=0,acc=0;
 function frame(now){
@@ -948,9 +1248,9 @@ function tickOnce(k){
   G.fx.step();if(G.shake>0)G.shake-=.6;
 }
 // ---------- Start page ----------
-const card=(L,i)=>{const o=save[i]||{},n=L.part2?i-PART1+1:i+1;return `<li><canvas width="560" height="315" aria-hidden="true"></canvas><div><h3>${n}. ${L.name}</h3><span class="stars" role="img" aria-label="${o.stars||0} of 3 stars">${[1,2,3].map(k=>star(o.stars>=k)).join('')}</span></div><p>${L.about}${o.best?`. Best ${clock(o.best)}`:''}</p><div class="pick"><button data-n="${i}" aria-label="Play ${L.name} with no timer">No timer</button><button data-n="${i}" data-t="1" aria-label="Play ${L.name} timed, ${clock(L.limit)}">Timed ${clock(L.limit)}</button></div></li>`;};
+const card=(L,i)=>{const o=save[i]||{},n=L.part3?i-PART3+1:L.part2?i-PART1+1:i+1;return `<li><canvas width="560" height="315" aria-hidden="true"></canvas><div><h3>${n}. ${L.name}</h3><span class="stars" role="img" aria-label="${o.stars||0} of 3 stars">${[1,2,3].map(k=>star(o.stars>=k)).join('')}</span></div><p>${L.about}${o.best?`. Best ${clock(o.best)}`:''}</p><div class="pick"><button data-n="${i}" aria-label="Play ${L.name} with no ${L.part3?'time limit">No limit':'timer">No timer'}</button><button data-n="${i}" data-t="1" aria-label="Play ${L.name} timed, ${clock(L.limit)}">Timed ${clock(L.limit)}</button></div></li>`;};
 function cards(){
-  const html=LEVELS.map(card);$('#levels').innerHTML=html.slice(0,PART1).join('');$('#levels2').innerHTML=html.slice(PART1).join('');
+  const html=LEVELS.map(card);$('#levels').innerHTML=html.slice(0,PART1).join('');$('#levels2').innerHTML=html.slice(PART1,PART3).join('');$('#levels3').innerHTML=html.slice(PART3).join('');
   document.querySelectorAll('.levels canvas').forEach((c,i)=>{const W=new World(LEVELS[i]),x=c.getContext('2d');thumbs[i]??=paper(W,560);x.scale(560/1280,560/1280);drawWorld(x,W,1,thumbs[i],null,true);});
 }
 const thumbs=[];

@@ -142,13 +142,14 @@ const groups = {
     await p.evaluate(() => localStorage.setItem('twin-elements-v1', JSON.stringify({ 0: { stars: 3, free: true }, 4: { stars: 2, best: 61.5 } })));
     await p.reload(); await p.waitForTimeout(600);
     check('2D: an old save still shows', await p.locator('#levels li').first().locator('.stars .on').count() === 3);
-    check('2D: 8 + 12 levels', await p.locator('#levels li').count() === 8 && await p.locator('#levels2 li').count() === 12);
+    check('2D: 8 + 12 + 12 levels', await p.locator('#levels li').count() === 8 && await p.locator('#levels2 li').count() === 12 && await p.locator('#levels3 li').count() === 12);
     check('2D: starts at the levels, with two devices in the top right corner', await p.evaluate(() => { const a = document.querySelector('.other a').getBoundingClientRect(), h = document.querySelector('main h2').getBoundingClientRect(); return innerWidth - a.right < 20 && a.top < 20 && a.bottom < h.top && h.top < 160 && document.documentElement.scrollWidth <= innerWidth; }));
     await p.locator('#levels .pick button').first().click(); check('2D: Home is hidden during play', !await p.locator('#gohome').isVisible());
     const at = () => p.evaluate(() => G.W.players.map((q) => q.x)), before = await at();
     await p.keyboard.down('d'); await p.keyboard.down('ArrowRight'); await p.waitForTimeout(400); await p.keyboard.up('d'); await p.keyboard.up('ArrowRight');
     const after = await at(); check('2D: both players move together', after[0] > before[0] + 5 && after[1] > before[1] + 5);
     await p.keyboard.press('Escape'); check('2D: Home shows on pause', await p.locator('#gohome').isVisible()); await shot(p, '2d-pause');
+    await p.evaluate(() => play(20, false)); await p.waitForTimeout(700); check('2D: Part 3 opens', await p.evaluate(() => G.n === 20 && G.state === 'play' && G.W.def.part3)); await shot(p, '2d-part3');
     // Finish a level through the game's own rules, then check what it saved.
     await p.evaluate(() => { play(2, true); G.W.time = 600; G.W.won = true; }); await p.waitForTimeout(1300);
     const save = await p.evaluate(() => JSON.parse(localStorage.getItem('twin-elements-v1')));
