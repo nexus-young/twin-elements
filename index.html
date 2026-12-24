@@ -70,8 +70,8 @@ main{padding-top:18px}
 #game{width:100%;aspect-ratio:16/9;display:block}
 #tools{position:absolute;right:calc(var(--g)/2 - 23px);top:6px;display:grid;gap:8px}#tools button{width:46px;height:46px;min-height:0;padding:0;display:grid;place-items:center;border-width:2px;box-shadow:none;background:#d9d3c4e6}
 #tools svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}#mute .x{display:none}#mute.off .x{display:inline}#mute.off .w{display:none}
-#stick{position:absolute;left:calc(var(--g)/2);top:calc(100% - 66px);width:100px;height:100px;margin:-50px 0 0 -50px;border-radius:50%;background:#ffffff1c;border:3px solid #ffffff66;opacity:.7;pointer-events:none}
-#stick.live{opacity:1}#knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#f4f1e8d9;border:3px solid var(--ink)}
+#stick{position:absolute;left:calc(var(--g)/2);top:calc(100% - 62px);width:78px;height:78px;margin:-39px 0 0 -39px;border-radius:50%;background:#ffffff1c;border:3px solid #ffffff66;opacity:.7;pointer-events:none}
+#stick.live{opacity:1}#knob{position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:#f4f1e8d9;border:3px solid var(--ink)}
 #swap{position:absolute;right:calc((var(--g) - var(--swap))/2);bottom:10px;width:var(--swap);height:var(--swap);padding:0;border:0;border-radius:50%;background:none;box-shadow:none;touch-action:none;opacity:.92}#swap canvas{width:100%;height:100%;display:block;pointer-events:none}#swap:active{transform:scale(.92)}#swap::before{content:"";position:absolute;inset:-5px;border-radius:50%}
 #jump{position:absolute;right:calc((var(--g) - var(--jump))/2);bottom:calc(10px + var(--swap) + 8px);width:var(--jump);height:var(--jump);min-height:0;padding:0;border-radius:50%;box-shadow:none;display:grid;place-items:center;touch-action:none;background:#d9d3c4e6}#jump:active{transform:scale(.92)}#jump svg{width:34px;height:34px;fill:none;stroke:var(--ink);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #swapname{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -1030,24 +1030,18 @@ const G={state:'home',W:null,fx:new Effects(),shake:0,t:0,done:false};
 const WHO=[0,1].map(i=>({get x(){return G.W?.players[i].x??0;},get y(){return G.W?.players[i].y??0;}}));   // a player that outlives replays
 const cv=$('#game'),cx=cv.getContext('2d');let layer=null,maxW=1600;
 
-// ---------- Floating joystick and element button ----------
-const pad={left:false,right:false,up:false,down:false,swap:false,jump:false},stick={id:null,x:0,y:0},STICK_R=46;
+// ---------- Joystick, jump button and element button ----------
+const pad={left:false,right:false,up:false,down:false,swap:false,jump:false},stick={id:null,x:0,y:0},STICK_R=30;
 const zone=$('#play'),base=$('#stick'),knob=$('#knob');
-// the stick is drawn in its own space beside or below the board, wherever the thumb lands
-const place=(x,y,dx,dy)=>{
-  const s=$('#stage').getBoundingClientRect(),h=base.offsetWidth/2+2,tall=innerHeight>innerWidth;
-  x=Math.max(h,Math.min(tall?innerWidth*.62-h:s.left-h,x));y=Math.max(tall?s.bottom+h:h,Math.min(innerHeight-h,y));
-  base.style.left=x+'px';base.style.top=y+'px';knob.style.transform=`translate(${dx}px,${dy}px)`;};
-function drop(){stick.id=null;pad.left=pad.right=pad.up=pad.down=pad.jump=false;base.classList.remove('live');base.style.left=base.style.top='';knob.style.transform='';}
-function steer(e){
-  let dx=e.clientX-stick.x,dy=e.clientY-stick.y;const d=Math.hypot(dx,dy);
-  if(d>STICK_R){const k=1-STICK_R/d;stick.x+=dx*k;stick.y+=dy*k;dx-=dx*k;dy-=dy*k;}   // the stick follows a thumb that drifts
-  const ax=Math.abs(dx),ay=Math.abs(dy);
-  pad.left=dx<-13&&ax>ay*.36;pad.right=dx>13&&ax>ay*.36;pad.up=dy<(pad.up?-15:-22)&&ay>ax*.42;pad.down=dy>26&&ay>ax*.9;place(stick.x,stick.y,dx,dy);
+function drop(){stick.id=null;pad.left=pad.right=pad.up=pad.down=pad.jump=false;base.classList.remove('live');knob.style.transform='';}
+function steer(e){   // the stick stays put; the thumb's direction from its centre counts
+  const dx=e.clientX-stick.x,dy=e.clientY-stick.y,ax=Math.abs(dx),ay=Math.abs(dy),k=Math.min(1,STICK_R/(Math.hypot(dx,dy)||1));
+  pad.left=dx<-10&&ax>ay*.36;pad.right=dx>10&&ax>ay*.36;pad.up=dy<(pad.up?-13:-19)&&ay>ax*.42;pad.down=dy>21&&ay>ax*.9;knob.style.transform=`translate(${dx*k}px,${dy*k}px)`;
 }
 zone.addEventListener('pointerdown',e=>{
-  if(e.target.closest('button,#box')||stick.id!=null||e.clientX>innerWidth*.62)return;
-  stick.id=e.pointerId;stick.x=e.clientX;stick.y=e.clientY;base.classList.add('live');place(stick.x,stick.y,0,0);try{zone.setPointerCapture(e.pointerId);}catch{}
+  if(e.target.closest('button,#box')||stick.id!=null)return;
+  const r=base.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;if(Math.hypot(e.clientX-x,e.clientY-y)>85)return;   // a little room around the stick, for thumbs that miss
+  stick.id=e.pointerId;stick.x=x;stick.y=y;base.classList.add('live');try{zone.setPointerCapture(e.pointerId);}catch{}steer(e);
 });
 zone.addEventListener('pointermove',e=>{if(e.pointerId==stick.id)steer(e);});
 for(const t of ['pointerup','pointercancel','lostpointercapture'])zone.addEventListener(t,e=>{if(e.pointerId==stick.id){const j=pad.jump;drop();pad.jump=j;}});
