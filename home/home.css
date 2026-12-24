@@ -1,4 +1,4 @@
-/* The banner is the original game's landing page: same picture, sizes and wording. Only the two buttons are new. */
+/* The banner is the original game's landing page: same picture, sizes and wording. Only the two buttons are new, and home/landing.webp is that picture without the level list's diamond. */
 @font-face{font-family:"Baloo 2";font-weight:500;font-display:swap;src:url(baloo-2-latin-500-normal.woff2) format("woff2")}
 @font-face{font-family:"Baloo 2";font-weight:700;font-display:swap;src:url(baloo-2-latin-700-normal.woff2) format("woff2")}
 @font-face{font-family:"Baloo 2";font-weight:800;font-display:swap;src:url(baloo-2-latin-800-normal.woff2) format("woff2")}
@@ -8,7 +8,7 @@ body{margin:0;min-height:100vh;color:#f4f1e8;font:500 17px/1.45 "Baloo 2","Arial
 #home{container-type:inline-size}
 /* --u is one pixel of the original picture: 1907 wide, or the 660 in the middle of it on narrow screens. */
 .land{--u:calc(100cqw/1907);--x:0;position:relative;padding-bottom:1px}
-.land::before{content:"";position:absolute;inset:0 0 auto;aspect-ratio:1907/825;background:url(../landing.webp) top/100% auto no-repeat}
+.land::before{content:"";position:absolute;inset:0 0 auto;aspect-ratio:1907/825;background:url(landing.webp) top/100% auto no-repeat}
 header{position:relative;height:calc(566*var(--u));min-height:0;border:0;overflow:visible}
 h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .tag,nav{position:absolute;left:calc((957 - var(--x))*var(--u));margin:0}.tag{transform:translate(-50%,-50%)}
