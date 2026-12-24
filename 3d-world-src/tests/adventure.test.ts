@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boonsOf, buy, freshProgress, isOpen, readProgress, UPGRADES } from '../src/adventure/upgrades';
+import { boonsOf, buy, freshProgress, isOpen, readProgress, UPGRADES, swapCoins } from '../src/adventure/upgrades';
 import { ATTACKS } from '../src/combat/attacks';
 import { Vitals } from '../src/combat/vitals';
 import { ALL_ELEMENTS, type ElementId } from '../src/core/types';
@@ -197,6 +197,10 @@ describe('gems, upgrades and progress', () => {
     for (const u of UPGRADES) { u.costs.forEach(() => expect(buy(p, u.id)).toBe(true)); expect(buy(p, u.id)).toBe(false); }
     const b = boonsOf(p); expect(b.health).toBe(160); expect(b.might).toBeCloseTo(1.36); expect(b.burstRest).toBeCloseTo(2.2); expect(b.bond).toBeCloseTo(1.6);
   });
+  it('ten coins make one gem, and the rest stay', () => {
+    const p = freshProgress(); p.coins = 9; expect(swapCoins(p)).toBe(0); expect(p).toMatchObject({ coins: 9, purse: 0 });
+    p.coins = 47; expect(swapCoins(p, 1)).toBe(1); expect(p).toMatchObject({ coins: 37, purse: 1 }); expect(swapCoins(p)).toBe(3); expect(p).toMatchObject({ coins: 7, purse: 4 });
+  });
   it('a stronger bond makes reactions hurt more', async () => {
     const loss = async (bond: number) => { const r = await rig(field(), 'split', { boons: { ...boonsOf(freshProgress()), bond } }); r.put(0, 0, 9); r.put(1, 1, 9); const m = spawn(r, 'oak'); struck(m, 'water', 0); const h = m.health; struck(m, 'fire', 0); return h - m.health; };
     expect(await loss(1.6)).toBeGreaterThan((await loss(1)) + 10);
@@ -206,9 +210,9 @@ describe('gems, upgrades and progress', () => {
     p.levels.forest = { done: true, best: 99, gems: [] }; expect(order.map((id) => isOpen(p, order, id))).toEqual([true, true, false]);
   });
   it('a save comes back the same, and nonsense is dropped', () => {
-    const p = freshProgress(); p.purse = 12; p.powers = ['wind']; p.upgrades.might = 2; p.levels.temple = { done: true, best: 200, gems: [LEVELS[1]!.gems[0]!.id] };
+    const p = freshProgress(); p.purse = 12; p.coins = 34; p.powers = ['wind']; p.upgrades.might = 2; p.levels.temple = { done: true, best: 200, gems: [LEVELS[1]!.gems[0]!.id] };
     expect(readProgress(JSON.parse(JSON.stringify(p)), LEVELS)).toEqual(p);
-    expect(readProgress({ purse: -4, upgrades: { heart: 77, might: 'x' }, powers: ['nope'], levels: { forest: { done: 'yes', best: null, gems: ['zzz'] }, mars: {} } }, LEVELS)).toEqual({ ...freshProgress(), upgrades: { heart: 3, might: 0, haste: 0, bond: 0 }, levels: { forest: { done: false, best: 0, gems: [] } } });
+    expect(readProgress({ purse: -4, coins: 2.5, upgrades: { heart: 77, might: 'x' }, powers: ['nope'], levels: { forest: { done: 'yes', best: null, gems: ['zzz'] }, mars: {} } }, LEVELS)).toEqual({ ...freshProgress(), upgrades: { heart: 3, might: 0, haste: 0, bond: 0 }, levels: { forest: { done: false, best: 0, gems: [] } } });
     for (const bad of [null, 5, 'x', []]) expect(readProgress(bad, LEVELS)).toEqual(freshProgress());
   });
 });
@@ -228,6 +232,11 @@ describe('a level on two devices', () => {
     run(5); expect(b.log.hurt!.length).toBeGreaterThan(0); expect(a.sim.heroes[1].vitals.health).toBe(b.sim.heroes[1].vitals.health); expect(a.log.hurt).toBeUndefined();
     b.sim.heroes[1].vitals.safe = 99; for (let i = 0; i < 30 && a.sim.adventure.monsters.list.length; i++) { const q = b.sim.adventure.monsters.list[0]; if (q) b.put(1, q.position.x, q.position.z + 2.5); run(1, {}, { attack: true }); }
     expect(a.log.monsterDefeated).toHaveLength(1); run(0.5); expect(b.log.monsterDefeated).toHaveLength(1); expect(b.sim.adventure.monsters.list).toHaveLength(0); expect(b.sim.adventure.purse).toBe(a.sim.adventure.purse);
+  });
+  it('a chest gives coins once, on both devices, and no gems', async () => {
+    const { a, b, run } = await two(field({ parts: [{ kind: 'chest', x: 0, z: 6, coins: 80 }] })); a.put(0, 0, 7.2); run(1);
+    for (const r of [a, b]) expect(r.sim.adventure).toMatchObject({ coins: 80, purse: 0 });
+    run(1); expect(b.sim.adventure.coins).toBe(80);
   });
   it('plates, gems, goals and reactions agree on both', async () => {
     const { a, b, run } = await two(field({ parts: [{ kind: 'plate', id: 'a', x: -4, z: 0 }, { kind: 'plate', id: 'b', x: 4, z: 0 }, { kind: 'door', x: 0, z: -12, w: 6, needs: ['a', 'b'] }], gems: [{ id: 'g', x: 4, z: 0 }], objectives: [{ text: 'Open', needs: ['gate:0'], at: { x: 0, z: 0 } }, { text: 'Out', needs: ['exit'], at: { x: 0, z: 20 } }], exit: { x: 0, z: 20 } }));

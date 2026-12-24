@@ -13,8 +13,8 @@ export const POWERS = ['finisher', 'wind', 'crown'] as const;
 export type Power = (typeof POWERS)[number];
 
 export interface LevelRecord { done: boolean; best: number; gems: string[] }
-export interface Progress { levels: Partial<Record<LevelId, LevelRecord>>; purse: number; upgrades: Levels; powers: Power[] }
-export const freshProgress = (): Progress => ({ levels: {}, purse: 0, upgrades: { heart: 0, might: 0, haste: 0, bond: 0 }, powers: [] });
+export interface Progress { levels: Partial<Record<LevelId, LevelRecord>>; purse: number; coins: number; upgrades: Levels; powers: Power[] }
+export const freshProgress = (): Progress => ({ levels: {}, purse: 0, coins: 0, upgrades: { heart: 0, might: 0, haste: 0, bond: 0 }, powers: [] });
 
 const whole = (v: unknown, max: number): number => (Number.isInteger(v) && (v as number) >= 0 ? Math.min(max, v as number) : 0);
 /** Reads saved progress and drops anything that makes no sense. */
@@ -25,7 +25,7 @@ export function readProgress(raw: unknown, levels: readonly { id: LevelId; gems:
     const l = r.levels?.[id];
     if (l && typeof l === 'object') out.levels[id] = { done: l.done === true, best: whole(l.best, 1e6), gems: Array.isArray(l.gems) ? gems.map((g) => g.id).filter((g) => l.gems.includes(g)) : [] };
   }
-  out.purse = whole(r.purse, 1e6);
+  out.purse = whole(r.purse, 1e6); out.coins = whole(r.coins, 1e6);
   for (const u of UPGRADES) out.upgrades[u.id] = whole(r.upgrades?.[u.id], u.costs.length);
   if (Array.isArray(r.powers)) out.powers = POWERS.filter((p) => r.powers!.includes(p));
   return out;
@@ -38,6 +38,15 @@ export function buy(p: Progress, id: Upgrade['id']): boolean {
   if (cost === undefined || p.purse < cost) return false;
   p.purse -= cost; p.upgrades[id]++;
   return true;
+}
+
+/** Coins that make one gem. */
+export const RATE = 10;
+/** Turns coins into up to this many gems, and says how many it made. */
+export function swapCoins(p: Progress, most = Infinity): number {
+  const n = Math.min(most, Math.floor(p.coins / RATE));
+  p.coins -= n * RATE; p.purse += n;
+  return n;
 }
 
 /** What the upgrades and powers come to. */

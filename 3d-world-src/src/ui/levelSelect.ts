@@ -1,5 +1,5 @@
 import { HEARTS } from '../adventure/adventure';
-import { boonsOf, buy, isOpen, POWERS, UPGRADES, type Progress } from '../adventure/upgrades';
+import { boonsOf, buy, isOpen, POWERS, UPGRADES, type Progress, RATE, swapCoins } from '../adventure/upgrades';
 import { LEVELS, levelOf } from '../levels';
 import type { LevelId } from '../levels/types';
 import { $, clockText } from './ui';
@@ -19,7 +19,7 @@ export class LevelSelect {
   /** `may` is off on the device of Player 2, who follows Player 1. */
   draw(may: boolean, duo: boolean): void {
     const p = this.progress();
-    $('#levelsay').textContent = may ? 'Finish a level to open the next one. Gems pay for upgrades that help you both.' : 'Player 1 chooses the level. You can spend your gems meanwhile.';
+    $('#levelsay').textContent = may ? 'Finish a level to open the next one. Gems pay for upgrades that help you both, and chests hold coins to swap for gems.' : 'Player 1 chooses the level. You can spend your gems meanwhile.';
     $('#levelsback').textContent = duo ? 'Leave the game' : 'Back';
     $('#cards').replaceChildren(...LEVELS.map((l) => {
       const open = isOpen(p, ORDER, l.id), done = p.levels[l.id], card = this.card(l.id, l.name, l.about), state = make('span', 'state');
@@ -30,7 +30,10 @@ export class LevelSelect {
       if (open) { const gems = make('span', 'state'); gems.append(make('i', 'gem'), `${done?.gems.length ?? 0} of ${l.gems.length} gems`); card.append(gems); }
       return card;
     }), (() => { const c = this.card('island', 'Seven Shrines', 'Wake as many pillars as you can in 3 minutes. Slimes join in!'), best = this.best(); c.disabled = !may; c.append(make('span', 'state', 'Timed challenge')); if (best) c.append(make('span', 'state', `Best: ${best} pillar${best === 1 ? '' : 's'}`)); return c; })());
-    $('#purse').textContent = String(p.purse);
+    $('#purse').textContent = String(p.purse); $('#purseCoins').textContent = String(p.coins);
+    const all = Math.floor(p.coins / RATE);
+    $<HTMLButtonElement>('#swap1').disabled = !all; $('#swapall').hidden = all < 2; $('#swapall').textContent = `Swap ${all * RATE} coins for ${all} gems`;
+    for (const [q, most] of [['#swap1', 1], ['#swapall', Infinity]] as const) $(q).onclick = () => { if (swapCoins(p, most)) { this.save(); this.draw(may, duo); ($<HTMLButtonElement>(q).disabled || $(q).hidden ? $('#levelsback') : $(q)).focus({ preventScroll: true }); } };
     $('#upgrades').replaceChildren(...UPGRADES.map((u) => {
       const b = document.createElement('button'), have = p.upgrades[u.id], cost = u.costs[have], pips = make('span', 'pips'), price = make('span', 'price');
       b.type = 'button'; b.dataset.upgrade = u.id;
@@ -54,7 +57,7 @@ export class LevelSelect {
   }
 }
 
-export interface Result { place: LevelId; seconds: number; best: boolean; gems: number; won: number; hearts: number; power: boolean }
+export interface Result { place: LevelId; seconds: number; best: boolean; gems: number; won: number; coins: number; hearts: number; power: boolean }
 
 const list = (rows: [string, string][]): void => $('#resultlist').replaceChildren(...rows.map(([t, d]) => { const box = document.createElement('div'); box.append(make('dt', '', t), make('dd', '', d)); return box; }));
 
@@ -67,7 +70,7 @@ export function showRun(r: { points: number; best: number; record: boolean; slim
 
 /** What was reached, after a level is won. */
 export function showResult(r: Result, may: boolean): void {
-  const l = levelOf(r.place), rows: [string, string][] = [['Time', clockText(r.seconds)], ['Gems found', `${r.gems} of ${l.gems.length}`], ['Gems earned', `+${r.won}`], ['Hearts left', `${r.hearts} of ${HEARTS}`]];
+  const l = levelOf(r.place), rows: [string, string][] = [['Time', clockText(r.seconds)], ['Gems found', `${r.gems} of ${l.gems.length}`], ['Gems earned', `+${r.won}`], ['Coins earned', `+${r.coins}`], ['Hearts left', `${r.hearts} of ${HEARTS}`]];
   $('#resultname').textContent = `${l.name} is safe again.${r.best ? ' Your best time so far!' : ''}`;
   list(rows);
   const power = $('#resultpower');

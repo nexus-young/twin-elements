@@ -13,7 +13,8 @@
 <canvas id="view" aria-label="The island"></canvas>
 
 <div id="hud">
-  <a id="home" class="pill" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 11.500 12 4l8.500 7.500M6 10v9.500h4.500V14h3v5.500H18V10"/></svg><span>Home</span></a>
+  <div id="corner"><a id="home" class="pill" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 11.500 12 4l8.500 7.500M6 10v9.500h4.500V14h3v5.500H18V10"/></svg><span>Home</span></a>
+    <div id="wallet" role="img" hidden><span id="gems"><i class="gem"></i><b></b><u></u></span><span id="coins"><i class="coin"></i><b></b><u></u></span></div></div>
   <div id="top">
     <div id="hearts" role="img" hidden></div>
     <div id="goal" hidden><b id="goaltext" role="status"></b><span id="goalmore"></span></div>
@@ -59,7 +60,8 @@
     <div id="levels" hidden>
       <p id="levelsay" role="status"></p>
       <div id="cards"></div>
-      <section id="shop" aria-labelledby="shoptitle"><h2 id="shoptitle">Upgrades <span class="purse"><i class="gem"></i><b id="purse">0</b></span></h2><div id="upgrades"></div><p id="powers"></p></section>
+      <section id="shop" aria-labelledby="shoptitle"><h2 id="shoptitle">Upgrades <span class="purse"><i class="gem"></i><b id="purse">0</b></span><span class="purse"><i class="coin"></i><b id="purseCoins">0</b></span></h2>
+        <div class="row" id="swaps"><button type="button" id="swap1">Swap 10 coins for 1 gem</button><button type="button" id="swapall">Swap all</button></div><div id="upgrades"></div><p id="powers"></p></section>
       <div class="row"><button id="levelsback">Back</button></div>
     </div>
     <div id="results" hidden>

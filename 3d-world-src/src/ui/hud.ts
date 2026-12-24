@@ -22,12 +22,15 @@ export class Hud {
   private boxes: Box[];
   private game!: Game;
   private hearts = -1;
+  private shown = [-1, -1];
   private hideToast = 0;
   private hideSign = 0;
   private boss: string | null = null;
   private needs: string | null = '';
 
-  constructor(events: EventBus, private touch: { progress: number } | null, private bindings: () => Bindings) {
+  constructor(events: EventBus, private touch: { progress: number } | null, private bindings: () => Bindings, private wallet: () => readonly [gems: number, coins: number]) {
+    // On phones the health is in the same corner as the gems and coins.
+    if (touch) $('#corner').prepend($('#hero0'), $('#hero1'));
     this.boxes = ([0, 1] as const).map((i) => {
       const root = $(`#hero${i}`), q = <T extends Element = HTMLElement>(s: string) => root.querySelector<T & HTMLElement>(s)!;
       root.innerHTML = `<div class="badge"><canvas width="96" height="96"></canvas><i class="wait"></i><svg class="charge" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="1"/></svg></div><div><b>${HERO_NAMES[i]}</b><div class="bar health" role="meter" aria-label="Health of ${HERO_NAMES[i]}" aria-valuemin="0"><i></i><u></u></div><small></small><div class="forms"></div></div>`;
@@ -40,7 +43,7 @@ export class Hud {
 
   /** Shows another world. */
   use(game: Game): void {
-    this.game = game; this.hearts = -1; this.boss = null; this.needs = '';
+    this.game = game; this.hearts = -1; this.shown = [-1, -1]; this.boss = null; this.needs = '';
     const a = game.adventure;
     for (const b of this.boxes) { b.root.classList.remove('down'); }
     $('#boss').hidden = $('#sign').hidden = true;
@@ -77,7 +80,7 @@ export class Hud {
       hide(box.root, !split && g.active !== i);
       if (box.shown !== e) { box.shown = e; paintInto(box.emblem, e); box.dots.forEach((d, n) => d.classList.toggle('on', HERO_ELEMENTS[i][n] === e)); }
       const friend = g.heroes[i ? 0 : 1].vitals, one = !split ? (friend.up ? `${HERO_NAMES[i ? 0 : 1]}: ${Math.ceil((friend.health / friend.max) * 100)}%` : `${HERO_NAMES[i ? 0 : 1]} is down`) : '';
-      put(box.small, !v.up ? `Up again in ${Math.ceil(v.down)} s` : h.charged > 0 ? `Electro ${Math.ceil(h.charged)} s` : one ? `${ELEMENTS[e].name} · ${one}` : ELEMENTS[e].name);
+      put(box.small, !v.up ? `Up again in ${Math.ceil(v.down)} s` : h.charged > 0 ? `Electro ${Math.ceil(h.charged)} s` : one || ELEMENTS[e].name);
       box.ring.style.strokeDashoffset = String(1 - progress[i]);
       share(box.wait, '--k', h.cooldown / h.burstRest);
       box.root.classList.toggle('down', !v.up);
@@ -86,6 +89,7 @@ export class Hud {
       if (box.bar.ariaValueNow !== now) { box.bar.ariaValueNow = now; box.bar.ariaValueMax = String(v.max); }
       box.shield.style.width = v.shield > 0 ? '100%' : '0';
     });
+    this.count();
     if (this.hearts !== a.hearts) this.showHearts(a.hearts);
     if (g.run) this.score(g.run); else this.goals();
     if (!this.touch) return;
@@ -94,6 +98,21 @@ export class Hud {
     share($('#t-burst .wait'), '--k', h.cooldown / h.burstRest);
     const sw = $<HTMLCanvasElement>('#t-switch canvas');
     if (sw.dataset.e !== e) { sw.dataset.e = e; paintInto(sw, e); }
+  }
+
+  /** Gems and coins to spend. What was just won shows beside the count for a moment. */
+  private count(): void {
+    const now = this.wallet();
+    (['#gems', '#coins'] as const).forEach((q, i) => {
+      const before = this.shown[i]!, n = now[i]!;
+      if (before === n) return;
+      this.shown[i] = n; $(`${q} b`).textContent = String(n);
+      $('#wallet').ariaLabel = `${now[0]} gems and ${now[1]} coins`;
+      const plus = $(`${q} u`);
+      plus.classList.remove('on');
+      if (before < 0 || n < before) return;
+      plus.textContent = `+${n - before}`; void plus.offsetWidth; plus.classList.add('on');
+    });
   }
 
   private showHearts(left: number): void {

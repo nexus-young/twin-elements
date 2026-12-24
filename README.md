@@ -3,7 +3,7 @@
 A co-op game for two, with two ways to play:
 
 - **Challenges**: the original 2D puzzle game, 20 temple levels. On a computer you share one keyboard. On phones, one player starts a game and sends the link, and the other opens it to join.
-- **3D World**: a 3D co-op adventure in three levels (Enchanted Forest, Crystal Temple, Volcanic Sanctuary) with monsters, element reactions, puzzles, bosses, gems and upgrades, plus Seven Shrines, a three minute challenge on an island. Play alone (one hero, the other follows and helps), on one keyboard, or on two devices joined by a link or a code.
+- **3D World**: a 3D co-op adventure in three levels (Enchanted Forest, Crystal Temple, Volcanic Sanctuary) with monsters, element reactions, puzzles, bosses, gems, coins and upgrades, plus Seven Shrines, a three minute challenge on an island. Play alone (one hero, the other follows and helps), on one keyboard, or on two devices joined by a link or a code.
 
 Play: https://nexus-young.github.io/twin-elements/
 

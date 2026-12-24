@@ -33,7 +33,7 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Checks that every control is on the screen and clear of the others. */
 const apart = async (p, name, card) => {
-  const boxes = await p.evaluate((c) => ['#home', '#hearts', '#goal', '#boss', '#sign', '#tools', c, '#stick', '#t-jump', '#t-attack', '#t-switch', '#t-burst', '#t-hero', '#t-sprint'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, r.left, r.top, r.right, r.bottom]; }).filter((b) => b[3] > b[1]), card);
+  const boxes = await p.evaluate((c) => ['#home', '#hearts', '#goal', '#boss', '#sign', '#tools', '#wallet', c, '#stick', '#t-jump', '#t-attack', '#t-switch', '#t-burst', '#t-hero', '#t-sprint'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, r.left, r.top, r.right, r.bottom]; }).filter((b) => b[3] > b[1]), card);
   const { width, height } = p.viewportSize(), clash = [];
   boxes.forEach((m, i) => boxes.slice(i + 1).forEach((n) => { if (m[1] < n[3] && n[1] < m[3] && m[2] < n[4] && n[2] < m[4]) clash.push(`${m[0]} ${n[0]}`); }));
   check(`${name}: no control overlaps another`, !clash.length, clash.join(', '));
@@ -191,6 +191,9 @@ const groups = {
     check('levels: the result shows time, gems and the new power', /Third strike/.test(await p.innerText('#resultpower')) && /0:0\d/.test(await p.innerText('#resultlist')));
     await p.click('#next'); await p.waitForFunction(() => game.state === 'play' && game.adventure?.level.id === 'temple'); check('levels: Next opens the Crystal Temple', true);
     await p.evaluate(() => { store.data.progress.purse = 60; store.save(); }); await p.keyboard.press('Escape'); await p.click('#leavelevel');
+    await p.evaluate(() => { store.data.progress.coins = 47; }); await enter(p, 'temple'); await steps(p, 3); await look(p); check('levels: gems and coins to spend are shown while playing', await p.innerText('#gems b') === '60' && await p.innerText('#coins b') === '47');
+    await p.keyboard.press('Escape'); await p.click('#leavelevel'); await shot(p, 'coins-shop'); await p.click('#swap1'); check('levels: ten coins become one gem', await p.innerText('#purse') === '61' && await p.innerText('#purseCoins') === '37');
+    await p.click('#swapall'); check('levels: all coins can be swapped, and the rest stay', await p.innerText('#purse') === '64' && await p.innerText('#purseCoins') === '7' && await p.isDisabled('#swap1') && await p.isHidden('#swapall')); await p.evaluate(() => { store.data.progress.purse = 60; });
     await p.click('[data-upgrade=heart]'); check('levels: an upgrade is bought with gems', await p.innerText('#purse') === '35'); await p.reload(); await ready(p); await p.click('#play');
     check('levels: progress, upgrades and powers are there after a reload', await p.evaluate(() => { const g = store.data.progress; return g.upgrades.heart === 1 && g.purse === 35 && g.powers[0] === 'finisher' && !document.querySelector('[data-level=temple]').disabled && document.querySelector('[data-level=volcano]').disabled && /best/.test(document.querySelector('[data-level=forest]').textContent); }));
     await enter(p, 'temple'); check('levels: more health after the upgrade', await p.evaluate(() => game.heroes[0].vitals.max === 120)); await win(); await p.click('#next'); await p.waitForFunction(() => game.adventure?.level.id === 'volcano'); await win();
@@ -200,6 +203,9 @@ const groups = {
   async 'hearts and the challenge'() {
     const p = await open(DESK, '3d-world/?test'); await ready(p); await play(p, 'forest'); await steps(p, 5); await look(p);
     check('hearts: five are shown', await p.locator('#hearts svg:not(.gone)').count() === 5);
+    await p.evaluate(() => { game.heroes[0].moveTo({ x: 29.5, y: game.adventure.height(29.5, -101.8), z: -101.8 }); }); await steps(p, 10); await look(p);
+    check('coins: opening a chest adds to the coins in the corner', await p.innerText('#coins b') === '100' && await p.innerText('#gems b') === '0' && await p.evaluate(() => new Promise((ok) => setTimeout(() => ok(JSON.parse(localStorage.getItem('twin-elements-3d:save-v1')).progress.coins), 100))) === 100, await p.innerText('#wallet')); await p.waitForTimeout(250); await shot(p, 'coins-chest');
+    await p.evaluate(() => { game.heroes[0].moveTo({ x: -1, y: 0.2, z: 0 }); });
     const fall = (n) => p.evaluate((k) => { for (let i = 0; i < k; i++) { const v = game.heroes[i % 2].vitals; v.rise(); game.step(); game.step(); v.safe = 0; v.hurt(999); game.step(); game.step(); } }, n);
     await fall(2); await look(p); check('hearts: two knock-outs leave three', await p.locator('#hearts svg:not(.gone)').count() === 3); await shot(p, 'hearts-3');
     await p.evaluate(() => { window.first = game; }); await fall(3); await p.waitForFunction(() => game !== first && game.state === 'play', null, { timeout: 20000 });

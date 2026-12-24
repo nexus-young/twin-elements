@@ -43,12 +43,12 @@ async function start(): Promise<void> {
   const [parts, first] = await Promise.all([loadHeroParts(), createPhysics()]);
   const sound = new Sound(events, store.data.sound), stage = new Stage(canvas, phone);
   const touch = phone ? new Touch($('#pad'), $('#stick'), { jump: $('#t-jump'), attack: $('#t-attack'), burst: $('#t-burst'), switch: $('#t-switch'), sprint: $('#t-sprint'), hero: $('#t-hero') }, canvas, () => { game.swapHero(); hud.toast(game.active ? 'Water Girl' : 'Fire Boy', 1); face0(); }) : null;
-  const hud = new Hud(events, touch?.burst ?? null, () => store.data.bindings);
+  const hud = new Hud(events, touch?.burst ?? null, () => store.data.bindings, () => { const p = store.data.progress, a = game.adventure; return [p.purse + Math.max(0, a.purse - banked), p.coins + Math.max(0, a.coins - bankedCoins)]; });
 
   // ---------- Where we are ----------
   let mode: Mode = phone ? 'solo' : 'split', physics = first, last = performance.now();
   /** The place being played, and a number that is new on every visit. The host sends both, so that the other device follows. */
-  let place: Place | null = null, run = 0, busy = false, banked = 0;
+  let place: Place | null = null, run = 0, busy = false, banked = 0, bankedCoins = 0;
   const build = (where: Place): Game => new Game({
     stage, physics, parts, save: store.data, events, keyboard, touch, phone, mode,
     ...(mode === 'duo' && { hero: lobby.session.hero, host: lobby.session.host }),
@@ -64,7 +64,7 @@ async function start(): Promise<void> {
     title.classList.toggle('gone', !which); title.inert = !which; title.classList.toggle('wide', which === '#levels');
     for (const q of PANELS) $(q).hidden = q !== which;
     $('#heading').textContent = heading;
-    for (const q of ['#hearts', '#goal', '#tools']) $(q).hidden = !!which;
+    for (const q of ['#hearts', '#goal', '#tools', '#wallet']) $(q).hidden = !!which;
     if (which) { $('#toast').classList.remove('on'); for (const q of ['#hero0', '#hero1', '#boss', '#sign', '#divider']) $(q).hidden = true; playing(false); title.scrollTop = 0; }
     $('#home').hidden = !which && phone;
   };
@@ -82,6 +82,7 @@ async function start(): Promise<void> {
     if (game.state === 'title') return;
     const p = store.data.progress, { id } = a.level;
     p.purse += Math.max(0, a.purse - banked); banked = Math.max(banked, a.purse);
+    p.coins += Math.max(0, a.coins - bankedCoins); bankedCoins = Math.max(bankedCoins, a.coins);
     if (id !== 'island') { const rec = (p.levels[id] ??= { done: false, best: 0, gems: [] }); for (const g of a.newGems) if (!rec.gems.includes(g)) rec.gems.push(g); }
     store.save();
   };
@@ -93,7 +94,7 @@ async function start(): Promise<void> {
     $('#loading').hidden = false; $('#loading p').textContent = where === 'island' ? 'Seven Shrines' : levelOf(where).name;
     await new Promise((ok) => setTimeout(ok, 60)); // lets the message appear
     const next = await createPhysics();
-    game.dispose(); physics = next; banked = 0; place = where; run = visit; heardZ = null;
+    game.dispose(); physics = next; banked = bankedCoins = 0; place = where; run = visit; heardZ = null;
     game = build(where); hud.use(game); game.begin(); game.partnerHere = !!lobby.session.mate;
     panel(null); document.body.classList.toggle('split', mode === 'split');
     $('#divider').hidden = mode !== 'split'; $('#t-hero').hidden = mode !== 'solo';
@@ -136,7 +137,7 @@ async function start(): Promise<void> {
   events.on('regroup', () => hud.toast(game.run ? 'Back to the start. Keep going!' : 'Back to the last camp. Try again!', 3.4));
   events.on('fightWon', ({ boss }) => { if (!boss) hud.toast('All clear!', 1.6); bank(); });
   events.on('found', bank);
-  events.on('part', ({ part }) => { if (part.def.kind === 'chest' && part.on) { hud.toast(`A chest! +${part.def.gems} gems`); setTimeout(bank); } if (part.def.kind === 'camp' && part.on) hud.toast('Camp lit. You will come back here.', 2.2); });
+  events.on('part', ({ part }) => { if (part.def.kind === 'chest' && part.on) { hud.toast(`A chest! +${part.def.coins} coins`); setTimeout(bank); } if (part.def.kind === 'camp' && part.on) hud.toast('Camp lit. You will come back here.', 2.2); });
   events.on('bossShield', ({ name, needs }) => hud.toast(needs ? `${name} is shielded. Make ${needs}!` : `${name} is dazed. Attack now!`, 3.4));
   events.on('won', () => {
     const a = game.adventure, { id } = a.level, p = store.data.progress, visit = run;
@@ -149,7 +150,7 @@ async function start(): Promise<void> {
     hud.toast(`${a.level.name} is safe!`, 2.4);
     setTimeout(() => {
       if (run !== visit || !place) return;
-      showResult({ place: id, seconds, best, gems: rec.gems.length, won: a.purse, hearts: a.hearts, power }, chooser());
+      showResult({ place: id, seconds, best, gems: rec.gems.length, won: a.purse, coins: a.coins, hearts: a.hearts, power }, chooser());
       if (menu.open) menu.close();
       panel('#results', 'Level complete');
       ($('#next').hidden ? $('#tolevels') : $('#next')).focus({ preventScroll: true });

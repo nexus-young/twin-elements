@@ -34,7 +34,7 @@ export type PartDef =
   /** Goes to and fro all the time. */
   | (At & { kind: 'mover'; to: At; w: number; seconds: number })
   | (At & { kind: 'ledge'; w: number; up: number })
-  | (At & { kind: 'chest'; gems: number; needs?: readonly string[]; up?: number })
+  | (At & { kind: 'chest'; coins: number; needs?: readonly string[]; up?: number })
   | (At & { kind: 'sign'; text: string; r?: number })
   | (At & { kind: 'camp' });
 

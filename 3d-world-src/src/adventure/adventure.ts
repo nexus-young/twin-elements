@@ -50,8 +50,10 @@ export class Adventure implements Den {
   readonly gemsLeft: Map<string, LevelGem>;
   /** Found on this visit, for the first time or again. */
   readonly newGems = new Set<string>();
-  /** Gems won from monsters and chests. */
+  /** Gems won from monsters and found in the level. */
   purse = 0;
+  /** Coins from chests. */
+  coins = 0;
   time = 0;
   objective = 0;
   won = false;
@@ -87,7 +89,7 @@ export class Adventure implements Den {
     const blocked = (x: number, z: number) => land.edge(x, z) > 0.6 || !this.parts.open(x, z, 0.1);
     this.parts = new Parts(level, land, physics, combat, (part) => {
       events.emit('part', { part });
-      if (part.on && part.def.kind === 'chest') { this.purse += part.def.gems; }
+      if (part.on && part.def.kind === 'chest') this.coins += part.def.coins;
       if (part.on && part.def.kind === 'camp') { this.camp = { x: part.at.x + (part.at.x > 0 ? -1.6 : 1.6), y: part.at.y, z: part.at.z }; for (const i of this.mine) { const v = heroes[i].vitals; if (v.up && v.health < v.max) { v.heal(v.max); events.emit('healed', { hero: i, at: heroes[i].position }); } } }
     }, (i) => this.hurtHero(i as HeroId, FLAME, null));
     this.attacks = new HeroAttacks(combat, (x, z) => land.height(x, z), blocked);
@@ -410,7 +412,7 @@ export class Adventure implements Den {
   pack(): Record<string, unknown> {
     const r = (n: number) => Math.round(n * 100) / 100;
     return {
-      t: r(this.time), o: this.objective, b: this.parts.bits, c: r(this.parts.clock), f: this.fighting ? [this.fighting.def.id, this.fighting.wave] : null, d: [...this.parts.done], u: this.purse, h: this.hearts, x: this.lost ? 1 : 0, ...(this.run && { r: this.run.pack() }),
+      t: r(this.time), o: this.objective, b: this.parts.bits, c: r(this.parts.clock), f: this.fighting ? [this.fighting.def.id, this.fighting.wave] : null, d: [...this.parts.done], u: this.purse, k: this.coins, h: this.hearts, x: this.lost ? 1 : 0, ...(this.run && { r: this.run.pack() }),
       g: this.o.level.gems.map((g) => (this.gemsLeft.has(g.id) ? 0 : 1)).join(''),
       m: this.monsters.list.map((m) => [m.id, m.kind, r(m.position.x), r(m.position.y), r(m.position.z), r(m.facing), m.health, m.state, r(m.time), m.phase, m.shield ?? 0, m.markLeft > 0 ? m.mark : 0, m.cracked ? 1 : 0]),
     };
@@ -421,7 +423,7 @@ export class Adventure implements Den {
     const { events, level } = this.o, num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
     if (!num(s.t) || !num(s.c) || typeof s.b !== 'string' || typeof s.g !== 'string' || !Array.isArray(s.m) || !Array.isArray(s.d)) return;
     this.time = s.t;
-    const before = this.purse;
+    const before = this.purse, had = this.coins;
     this.parts.follow(s.b, s.c);
     level.gems.forEach((g, i) => { if ((s.g as string)[i] === '1' && this.gemsLeft.has(g.id)) this.take(g); });
     const f = Array.isArray(s.f) ? level.encounters.find((e) => e.id === (s.f as unknown[])[0]) : null, wave = f ? Number((s.f as unknown[])[1]) : -1;
@@ -429,7 +431,7 @@ export class Adventure implements Den {
     if (!f) this.fighting = null;
     for (const id of s.d) { const e = level.encounters.find((x) => x.id === id); if (e && !this.parts.done.has(e.id)) { this.parts.done.add(e.id); events.emit('fightWon', { id: e.id, boss: !!e.boss, at: { x: e.x, y: this.height(e.x, e.z), z: e.z } }); } }
     this.monsters.follow(s.m);
-    this.purse = num(s.u) ? s.u : before;
+    this.purse = num(s.u) ? s.u : before; this.coins = num(s.k) ? s.k : had;
     if (num(s.h) && s.h >= 0 && s.h < this.hearts) { this.hearts = Math.floor(s.h); events.emit('heart', { hero: null, left: this.hearts }); }
     if (s.x === 1 && !this.lost) { this.lost = true; this.dangers.clear(); events.emit('lost', {}); }
     this.run?.follow(s.r);
