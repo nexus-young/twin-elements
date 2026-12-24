@@ -211,7 +211,7 @@ const groups = {
     const db = new Map(), real = process.env.SAVES, etag = (v) => (v ? `e${v.length}-${[...v].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)}` : 'null_etag'); let down = false;
     const device = async (path = '', options = DESK) => {
       const { defaultBrowserType: _, ...rest } = options, context = await browser.newContext(rest);
-      await context.addInitScript(([url, q]) => { window.TWIN_DB = url; window.TWIN_DB_QUERY = q; }, real ? [real, '?ns=t'] : ['https://saves.test', '']);
+      await context.addInitScript(([url, q]) => { window.TWIN_DB = url; window.TWIN_DB_QUERY = q; }, real ? [real, real.includes('127.0.0.1') ? '?ns=t' : ''] : ['https://saves.test', '']);
       await context.route(real ? `${real}/**` : 'https://saves.test/**', async (route) => {
         if (down) return route.abort(); if (real) return route.continue();
         const q = route.request(), name = q.url().match(/players\/([^.]+)\.json/)[1], h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'ETag', 'content-type': 'application/json' };
