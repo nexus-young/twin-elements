@@ -1,4 +1,4 @@
-import type { Combat, Hit, Target } from '../combat/combat';
+import { BURST_RADIUS, type Combat, type Hit, type Target } from '../combat/combat';
 import type { EventBus } from '../core/events';
 import type { ElementId, HeroId, Vec3 } from '../core/types';
 import type { Arena } from '../levels/types';
@@ -15,6 +15,8 @@ export const RUN_TIME = 180, SLIMES_FROM = 20;
 export const AWAY = 1.2;
 /** How far a pillar moves at least, and how much room it keeps to the others and to heroes. */
 const FAR = 16, APART = 9, ROOM = 6;
+/** The guest's hero may be this far from a pillar on the host's screen, which runs a little late. */
+const TRUST = 14;
 export const SLIMES: readonly MonsterKind[] = ['leafSlime', 'fireSlime', 'waterSlime', 'frostSlime'];
 /** Slimes come up this far from the hero they are after, and give up when both heroes are further away than LEFT. */
 const NEAR = 8, REACH = 13, LEFT = 34;
@@ -91,6 +93,19 @@ export class ShrineRun {
 
   /** Whether a burst of this hero in this form wakes a pillar. The Electro pillar belongs to nobody, so there any form does. */
   wakes(p: Pillar, form: ElementId): boolean { return p.element === 'electro' || p.element === form; }
+
+  /** The guest's own burst, judged by where their hero stands on their screen. The host hears of it and gives the point. */
+  claim(by: HeroId, form: ElementId): void {
+    const { position: at } = this.a.hero(by);
+    if (this.a.live || this.over) return;
+    this.pillars.forEach((p, i) => { if (!p.away && this.wakes(p, form) && Math.hypot(p.position.x - at.x, p.position.y - at.y - 0.8, p.position.z - at.z) - p.radius < BURST_RADIUS) this.a.note(['w', i, p.times]); });
+  }
+
+  /** What the guest says they woke. It counts unless somebody was faster, or it can't be. */
+  claimed(i: number, times: number, by: HeroId): void {
+    const p = this.pillars[i];
+    if (p && p.times === times && gap(this.a.hero(by).position, p.position) < TRUST) this.wake(p, by);
+  }
 
   wake(p: Pillar, by: HeroId): void {
     if (this.over) return;

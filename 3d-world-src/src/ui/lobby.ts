@@ -18,6 +18,9 @@ export class Lobby {
     setInterval(() => { if (!this.session.code) return; this.session.update(); if (!this.session.going) { this.session.send(); this.show(); } }, 500);
     let gone = 0;
     document.addEventListener('visibilitychange', () => { if (document.hidden) gone = performance.now(); else this.link.wake(performance.now() - gone); });
+    // A phone that changes between Wi-Fi and its own network keeps its old lines, but nothing gets through them any more.
+    addEventListener('online', () => this.link.wake(1e9));
+    (navigator as Navigator & { connection?: EventTarget }).connection?.addEventListener?.('change', () => { if (this.link.silence(this.session.mateId) > 1.5) this.link.wake(1e9); });
     addEventListener('pageshow', (e) => { if (e.persisted) this.link.wake(1e9); });
     addEventListener('pagehide', () => { if (this.session.code) this.link.send({}); });
     addEventListener('hashchange', () => { const code = readCode(location.hash); if (code && code !== this.session.code && !this.session.going) this.join(code); });

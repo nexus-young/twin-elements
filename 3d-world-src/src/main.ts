@@ -31,6 +31,8 @@ function drawFace(hero: HeroId, game: Game): void {
 }
 
 const isPlace = (v: unknown): v is Place => v === 'island' || LEVELS.some((l) => l.id === v);
+/** Seconds without news from the other device before the pillar match waits for it. */
+const SILENT = 2.5;
 const PANELS = ['#front', '#lobby', '#levels', '#results'] as const;
 
 async function start(): Promise<void> {
@@ -214,6 +216,15 @@ async function start(): Promise<void> {
   // home/account.js found newer progress for this player, or the player started from the beginning.
   addEventListener('twin-save', (e) => { e.preventDefault(); store.reload(); keyboard.bindings = store.data.bindings; sound.on = store.data.sound; showSound(); if (!$('#levels').hidden) drawLevels(); });
 
+  // Without this a phone's screen goes dark while its player waits, and the connection with it.
+  if (phone) {
+    let lock: { released: boolean } | null = null;
+    setInterval(async () => {
+      if (document.hidden || game.state === 'title' || (lock && !lock.released)) return;
+      try { lock = await (navigator as Navigator & { wakeLock?: { request(kind: 'screen'): Promise<{ released: boolean }> } }).wakeLock?.request('screen') ?? null; } catch { /* the phone may refuse, for example on low battery */ }
+    }, 5000);
+  }
+
   // Any press lets the sound start, also when the other device began the game.
   for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => sound.wake(), { capture: true });
 
@@ -235,7 +246,14 @@ async function start(): Promise<void> {
   const share = () => {
     if (mode !== 'duo') return;
     sent = performance.now(); game.partnerHere = !!lobby.session.mate;
-    lobby.session.send({ ...(place && game.duo?.pack()), lv: place, rn: run });
+    const { mate, mateId } = lobby.session, was = game.waiting, deaf = !mate || lobby.link.silence(mateId) > SILENT;
+    // Sometimes a line breaks in one direction only. Then the device that still hears the other has to be told.
+    lobby.link.unheard = !!mate?.df;
+    // A page in the background stands still, so its partner has to wait for it as well.
+    game.waiting = !!game.run && !game.run.over && game.state !== 'title' && (deaf || !!mate.df || !!mate.bg || mate.lv !== place || mate.rn !== run || document.hidden);
+    lobby.session.send({ ...(place && game.duo?.pack()), lv: place, rn: run, ...(document.hidden && { bg: 1 }), ...(deaf && { df: 1 }) });
+    if (game.waiting) { hud.toast(`Waiting for ${other()}. The match goes on when they are back.`, 1.5); here = game.partnerHere; return; }
+    if (was) { hud.toast(`${other()} is back. Go!`, 1.6); here = game.partnerHere; return; }
     if (game.partnerHere !== here) { here = game.partnerHere; hud.toast(here ? `${other()} is back` : `${other()} lost the connection. Waiting for them to come back.`, here ? 2.6 : 6); }
   };
   setInterval(() => { if (performance.now() - sent > 400) share(); }, 500); // also while the page is not drawn
@@ -257,8 +275,11 @@ async function start(): Promise<void> {
     panel('#front'); play.focus({ preventScroll: true });
   });
 
+  let broke = false;
   const tick = (now: number) => {
-    game.frame((now - last) / 1000); last = now;
+    // One bad moment must not stop the picture for good.
+    try { game.frame((now - last) / 1000); } catch (e) { if (!broke) console.error(e); broke = true; }
+    last = now;
     if (mode === 'duo' && now - sent > 48) share();
     if (game.state !== 'title' && !away()) {
       // With one hero to play, either player's keys charge the burst.

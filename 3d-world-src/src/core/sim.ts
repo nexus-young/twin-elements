@@ -87,7 +87,7 @@ export class Sim {
       if (!h.vitals.up) ask = idle();
       const form = h.element, cooled = h.cooldown === 0;
       h.step(ask, other ? 0 : yaws[i]!, dt);
-      if (ask.burst && cooled) { this.duo?.burst(); adventure.bursted(h.element, h.position); }
+      if (ask.burst && cooled) { this.duo?.burst(); adventure.run?.claim(h.id, form); adventure.bursted(h.element, h.position); }
       if (ask.switchElement) {
         adventure.tapped();
         if (this.pact.tap(h.id, this.time, form)) {

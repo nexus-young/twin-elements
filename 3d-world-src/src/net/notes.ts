@@ -19,5 +19,6 @@ export function readNote(raw: unknown): Note | null {
   if (raw[0] === 'r') return Object.hasOwn(REACTIONS, raw[1]) && spot(raw[2]) && element(raw[4]) && element(raw[5]) ? (raw as Note) : null;
   if (raw[0] === 'a') return element(raw[1]) && spot(raw[2]) && num(raw[3]) && num(raw[4], 10) ? (raw as Note) : null;
   if (raw[0] === 'm') return ['m'];
+  if (raw[0] === 'w') return Number.isInteger(raw[1]) && raw[1] >= 0 && raw[1] < 7 && Number.isInteger(raw[2]) && raw[2] >= 0 ? ['w', raw[1], raw[2]] : null;
   return null;
 }

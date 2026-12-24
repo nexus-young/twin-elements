@@ -53,6 +53,8 @@ export class Game {
   /** A short stop when something big lands, so that it is felt. */
   private hush = 0;
   private plain = false;
+  /** The pillar match stands still on both devices while one can't hear the other. */
+  waiting = false;
 
   constructor(private o: GameOptions) {
     const { physics, save, parts, place, phone } = o, scope = (this.scope = o.events.scope()), { events } = scope, common = { physics, events, mode: o.mode, hero: o.hero, host: o.host };
@@ -124,6 +126,7 @@ export class Game {
       ask[me] = this.o.touch ? either(this.o.touch.read(STEP), both) : both;
       ask[me ? 0 : 1] = idle();
     }
+    if (this.waiting) return;
     this.sim.step(ask, [this.cameras[0].yaw, this.cameras[1].yaw]);
     this.clock += STEP;
     for (let i = this.thuds.length - 1; i >= 0; i--) { const t = this.thuds[i]!; if ((t.left -= STEP) <= 0) { this.quake(t.at, 0.3); this.thuds.splice(i, 1); } }
@@ -135,7 +138,8 @@ export class Game {
   frame(passed: number): void {
     const dt = Math.min(0.1, passed);
     let blend = 1;
-    if (this.state === 'play') {
+    if (this.state === 'play' && this.waiting) this.left = 0;
+    else if (this.state === 'play') {
       if (this.hush > 0 && this.mode !== 'duo') { this.hush -= dt; this.left += dt * 0.15; } else this.left += dt;
       while (this.left >= STEP) { this.left -= STEP; this.step(); }
       blend = this.left / STEP;

@@ -10,8 +10,8 @@ const short = (n: number) => Math.round(n * 100) / 100;
 const numbers = (v: unknown, n: number): number[] | null => (Array.isArray(v) && v.length === n && v.every((x) => typeof x === 'number' && Number.isFinite(x) && Math.abs(x) < 1e4) ? v : null);
 const count = (v: unknown): number | null => (Number.isInteger(v) && (v as number) >= 0 ? (v as number) : null);
 
-/** How many of the latest events every message repeats, so that a lost message loses nothing. */
-const RECENT = 14;
+/** Every message repeats the events of the last moments, so that a lost message loses nothing: at most so many, for so many seconds. A woken pillar is worth a point and is repeated for longer. */
+const RECENT = 14, FRESH = 2, KEPT = 12;
 
 /** What the game must do after the partner's news. */
 export interface News { bursts: number; tapped: boolean; doubleTapped: boolean; electro: boolean }
@@ -45,7 +45,9 @@ export class Duo {
 
   /** The hero's health, the last things that happened here, and from the host the state of the level. */
   private level(a: Adventure): Packet {
-    const v = this.me.vitals, n = a.notes.length, from = Math.max(0, n - RECENT);
+    const v = this.me.vitals, n = a.notes.length, least = Math.max(0, n - RECENT);
+    let from = n;
+    for (let i = n - 1; i >= least; i--) if (a.time - a.noted[i]! < (a.notes[i]![0] === 'w' ? KEPT : FRESH)) from = i;
     return { h3: [v.health, v.max, short(v.down), short(v.shield)], n: [from, a.notes.slice(from)], ...(this.host && { w3: a.pack() }) };
   }
 

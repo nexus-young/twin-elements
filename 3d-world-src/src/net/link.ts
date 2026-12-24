@@ -8,6 +8,10 @@ export interface Link {
   readonly me: string;
   readonly up: boolean;
   peers(): { id: string; s: Packet }[];
+  /** Seconds since the last message from a device. */
+  silence(id: string | null): number;
+  /** The other device says that it can't hear this one, although this one may hear it well. */
+  unheard: boolean;
   send(state: Packet): void;
   open(code: string, host: boolean): void;
   wake(away: number): void;
@@ -31,7 +35,7 @@ class Relay {
 
   constructor(private url: string, private hear: string, private out: string, private got: (m: unknown) => void, private ready: () => void) {
     this.start();
-    this.beat = window.setInterval(() => { if (this.up && performance.now() - this.at > 15000) this.start(); else if (this.up) this.raw([0xc0, 0]); }, 5000);
+    this.beat = window.setInterval(() => { if (this.up && performance.now() - this.at > 8000) this.start(); else if (this.up) this.raw([0xc0, 0]); }, 2500);
   }
 
   private raw(bytes: number[]): void { try { if (this.ws?.readyState === 1) this.ws.send(new Uint8Array(bytes)); } catch { /* the line is closing */ } }
@@ -54,7 +58,7 @@ class Relay {
     ws.binaryType = 'arraybuffer';
     let buf: number[] = [];
     const id = 'te' + Math.random().toString(36).slice(2, 14), { str, packet } = Relay;
-    const retry = () => { if (this.ws !== ws) return; this.up = false; this.again = window.setTimeout(() => this.start(), this.wait); this.wait = Math.min(15000, this.wait * 2); };
+    const retry = () => { if (this.ws !== ws) return; this.up = false; this.again = window.setTimeout(() => this.start(), this.wait); this.wait = Math.min(6000, this.wait * 2); };
     const slow = setTimeout(() => { if (this.ws === ws && !this.up) { retry(); this.ws = null; ws.close(); } }, 8000);
     ws.onopen = () => this.raw(packet(0x10, [...str('MQTT'), 4, 2, 0, 30, ...str(id)]));
     ws.onclose = () => { clearTimeout(slow); retry(); };
@@ -80,12 +84,13 @@ class Relay {
 }
 
 // The little of PeerJS that is used here.
-interface Conn { open: boolean; send(m: unknown): void; on(name: string, f: (m: never) => void): void; close(): void }
+interface Conn { open: boolean; dataChannel?: { bufferedAmount: number }; send(m: unknown): void; on(name: string, f: (m: never) => void): void; close(): void }
 interface PeerLine { open: boolean; destroyed: boolean; disconnected: boolean; connect(id: string, o: object): Conn; reconnect(): void; destroy(): void; on(name: string, f: (x: never) => void): void }
 
 export class DirectLink implements Link {
   /** A fresh name each time the page loads. */
   readonly me = Math.random().toString(36).slice(2, 12);
+  unheard = false;
   private all = new Map<string, { s: Packet; at: number }>();
   private relays: Relay[] = [];
   private peer: PeerLine | null = null;
@@ -109,6 +114,8 @@ export class DirectLink implements Link {
     return [...this.all].filter(([, e]) => now - e.at < 6000).map(([id, e]) => ({ id, s: e.s }));
   }
 
+  silence(id: string | null): number { const e = id ? this.all.get(id) : undefined; return e ? (performance.now() - e.at) / 1000 : Infinity; }
+
   private got(raw: unknown, wire = false): void {
     const m = raw as Packet | null;
     if (!m || typeof m !== 'object' || typeof m.f !== 'string' || m.f === this.me || !Number.isFinite(m.z)) return;
@@ -122,9 +129,10 @@ export class DirectLink implements Link {
   send(s: Packet): void {
     this.z = Math.max(this.z + 1, Date.now());
     this.state = { ...s, f: this.me, z: this.z };
-    if (this.conn?.open) try { this.conn.send(this.state); } catch { /* the line is closing */ }
+    // Only the newest state matters, so nothing more goes into a line that is jammed.
+    if (this.conn?.open && (this.conn.dataChannel?.bufferedAmount ?? 0) < 30000) try { this.conn.send(this.state); } catch { /* the line is closing */ }
     // The relay carries everything when there is no direct line, and just a sign of life when there is.
-    const gap = performance.now() - this.wired < 1500 ? 1000 : 70, left = gap - (performance.now() - this.sent);
+    const gap = performance.now() - this.wired < 1500 && !this.unheard ? 1000 : 100, left = gap - (performance.now() - this.sent);
     if (left <= 0) this.flush();
     else if (!this.timer) this.timer = window.setTimeout(() => this.flush(), left);
   }
@@ -166,14 +174,16 @@ export class DirectLink implements Link {
     let line: PeerLine;
     try { line = this.peer = host ? new Peer(id, options) : new Peer(options); } catch { return; }
     const hook = (c: Conn) => {
-      c.on('open', () => { this.conn = c; if (this.state) c.send(this.state); });
+      c.on('open', () => { times = 0; this.conn = c; if (this.state) c.send(this.state); });
       c.on('data', (m: never) => { this.conn = c; this.got(m, true); });
       c.on('close', () => { if (this.conn === c) this.conn = null; });
     };
     let tried = -1e9, times = 0, known = false;
+    // A line that has worked before is worth more tries.
+    const often = () => (times < 6 ? 8000 : 25000);
     const dial = () => {
       const now = performance.now();
-      if (host || now - this.wired < 6000 || now - tried < (times < 4 ? 12000 : 45000)) return;
+      if (host || (now - this.wired < 3000 && !this.unheard) || now - tried < often()) return;
       times++; tried = now;
       this.trying?.close();
       hook((this.trying = line.connect(id, { serialization: 'json' })));
@@ -187,7 +197,7 @@ export class DirectLink implements Link {
     };
     line.on('open', () => { known = true; dial(); });
     line.on('connection', hook);
-    line.on('error', (e: never) => { if (this.peer === line && (e as { type?: string }).type === 'peer-unavailable') tried = performance.now() - 9000; });
+    line.on('error', (e: never) => { if (this.peer === line && (e as { type?: string }).type === 'peer-unavailable') tried = performance.now() - often() + 3000; });
     this.redial = window.setInterval(check, 2500);
   }
 
@@ -211,5 +221,6 @@ export class DirectLink implements Link {
     this.all.clear();
     this.state = null;
     this.wired = -1e9;
+    this.unheard = false;
   }
 }

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { RUN_TIME, SLIMES_FROM, type Pillar } from '../src/adventure/shrineRun';
 import { HERO_ELEMENTS, type HeroId } from '../src/core/types';
-import { idle } from '../src/controls/intent';
+import { Rival } from '../src/characters/rival';
+import { idle, type Intent } from '../src/controls/intent';
+import { random } from '../src/world/terrain';
 import { STEP } from '../src/world/physics';
 import { islandRig, type Rig } from './rig';
 
@@ -93,4 +95,21 @@ describe('the pillar challenge', () => {
     const c = await islandRig('duo', { hero: 1, host: false, seed: 8 }); c.sim.partnerHere = true; both(1, c); same(c); expect(c.log.shrine).toBeUndefined();
     run(a).left = 0.1; both(1, c); expect(run(c).over).toBe(true); expect(c.log.runOver).toHaveLength(1);
   });
+  it.each([['a steady line', 0, 999, 999], ['a line that loses every third message', 0.33, 999, 999], ['a line that breaks for 20 seconds', 0, 40, 60]])('two devices agree in the end over %s', async (_, lossy, from, to) => {
+    const rigs = [await islandRig('duo', { hero: 0, host: true, seed: 3 }), await islandRig('duo', { hero: 1, host: false, seed: 4 })] as const, players = [new Rival(random(1)), new Rival(random(2))], rnd = random(9);
+    const wire: { at: number; to: 0 | 1; text: string }[] = [], heard = [0, 0], claims = new Set<string>(); let sum = 0, sent = 0, waited = 0;
+    for (let n = 0; n < 60 * 110; n++) {
+      const t = n * STEP;
+      while (wire[0] && wire[0].at <= t) { const m = wire.shift()!; heard[m.to] = t; rigs[m.to].sim.hear(m.to ? 'a' : 'b', JSON.parse(m.text)); }
+      for (const i of [0, 1] as const) {
+        const { sim } = rigs[i], h = sim.heroes[i], wait = t - heard[i]! > 2.5; sim.partnerHere = !wait; if (wait) waited++; h.vitals.safe = 9;
+        if (!wait) { const asks: [Intent, Intent] = [idle(), idle()]; asks[i] = players[i]!.step(h, sim.adventure.run!, sim.adventure, STEP); sim.step(asks, [0, 0]); }
+        if (n % 3 === i && !(t > from && t < to) && rnd() >= lossy) { const text = JSON.stringify(sim.duo!.pack()); sum += text.length; sent++; wire.push({ at: t + 0.09, to: i ? 0 : 1, text }); }
+      }
+      for (const note of rigs[1].sim.adventure.notes) if (note[0] === 'w') claims.add(note.join());
+    }
+    const [x, y] = [run(rigs[0]), run(rigs[1])]; expect(y.points).toEqual(x.points); expect(y.points[1]).toBeGreaterThanOrEqual(claims.size - 1); expect(x.points[0]).toBeGreaterThan(3); expect(y.points[1]).toBeGreaterThan(3);
+    x.pillars.forEach((p, i) => expect(far(p.next, y.pillars[i]!.next)).toBeLessThan(0.02)); expect(Math.abs(x.left - y.left)).toBeLessThan(0.4); rigs[0].sim.heroes.forEach((h, i) => expect(far(h.position, rigs[1].sim.heroes[i]!.position)).toBeLessThan(2.5));
+    if (to < 999) expect(waited / 120).toBeGreaterThan(16); console.log('bytes', Math.round(sum / sent), String(x.points), claims.size);
+  }, 60_000);
 });

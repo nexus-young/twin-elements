@@ -25,7 +25,9 @@ const middle = (a: Vec3, b: Vec3): Vec3 => ({ x: (a.x + b.x) / 2, y: (a.y + b.y)
 
 export interface Flower { at: Vec3; left: number; pop: number }
 /** Something the other device has to hear about once. */
-export type Note = ['d', DangerDef] | ['r', ReactionId, Vec3, 0 | 1, ElementId, ElementId, (0 | 1)?] | ['m'] | ['a', ElementId, Vec3, number, number, 0 | 1];
+export type Note = ['d', DangerDef] | ['r', ReactionId, Vec3, 0 | 1, ElementId, ElementId, (0 | 1)?] | ['m'] | ['a', ElementId, Vec3, number, number, 0 | 1]
+  /** The guest's burst reached this pillar, which had been woken so often. */
+  | ['w', number, number];
 
 export interface AdventureOptions {
   level: Arena; land: Field; physics: Physics; combat: Combat; events: EventBus; heroes: readonly [Hero, Hero]; boons: Boons;
@@ -73,6 +75,8 @@ export class Adventure implements Den {
   fighting: { def: Encounter; wave: number } | null = null;
   /** News for the other device since the visit began. */
   readonly notes: Note[] = [];
+  /** When each of them was written. */
+  readonly noted: number[] = [];
   private settling = new Settling();
   private rests = [0, 0];
   private combo = [{ n: 0, at: -9 }, { n: 0, at: -9 }];
@@ -137,7 +141,12 @@ export class Adventure implements Den {
   }
   reaction(id: ReactionId, at: Vec3, on: Monster): void { this.react(id, { ...at, y: at.y + 0.6 }, false, REACTIONS[id].pairs[0]!, on); }
 
-  private note(n: Note): void { if (this.live || n[0] === 'a') this.notes.push(n); }
+  note(n: Note): void {
+    if (!this.live && n[0] !== 'a' && n[0] !== 'w') return;
+    // Two decimals are plenty, and keep the messages small.
+    this.notes.push(JSON.parse(JSON.stringify(n, (_, v: unknown) => (typeof v === 'number' ? Math.round(v * 100) / 100 : v))) as Note);
+    this.noted.push(this.time);
+  }
 
   // ---------- Reactions ----------
   /** A hero changed element. After a moment the pair reacts, if the heroes stand close. */
@@ -445,6 +454,7 @@ export class Adventure implements Den {
     if (n[0] === 'd' && !this.live) this.addDanger(n[1]);
     if (n[0] === 'r' && !this.live) this.show(n[1], n[2], n[3] === 1, [n[4], n[5]], n[6] === 1);
     if (n[0] === 'm' && !this.live) this.mend();
+    if (n[0] === 'w' && this.live) this.run?.claimed(n[1], n[2], partner);
     if (n[0] === 'a') this.swing(partner, n[1], n[2], n[3], Math.min(2 * FINISHER, Math.max(0, n[4])), n[5] === 1);
   }
 }

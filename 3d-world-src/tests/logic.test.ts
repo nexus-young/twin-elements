@@ -109,7 +109,7 @@ describe('two devices', () => {
   const pair = () => {
     const states = new Map<string, Packet>(), all: Session[] = [];
     const device = (me: string) => {
-      const link: Link = { me, up: true, peers: () => [...states].filter(([id]) => id !== me).map(([id, s]) => ({ id, s })), send: (s) => { states.set(me, structuredClone(s)); }, open: () => {}, wake: () => {}, close: () => {} };
+      const link: Link = { me, up: true, peers: () => [...states].filter(([id]) => id !== me).map(([id, s]) => ({ id, s })), silence: () => 0, unheard: false, send: (s) => { states.set(me, structuredClone(s)); }, open: () => {}, wake: () => {}, close: () => {} };
       const s = new Session(link, () => {}); all.push(s); return s;
     };
     return { states, device, settle: () => { for (let i = 0; i < 4; i++) all.forEach((s) => { s.update(); s.send(); }); } };

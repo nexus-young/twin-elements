@@ -46,15 +46,21 @@ const apart = async (p, name, card) => {
 /** A stand-in for the public message relays: passes each message to whoever listens to its topic, a little late. */
 const relay = async (context) => {
   await context.addInitScript(() => { window.RELAYS = ['wss://relay.test/mqtt']; window.PEERJS_URL = '/missing.js'; });
+  // `line` breaks it: 'cut' closes the lines and lets no new one in, 'mute' leaves them open but nothing gets through, as after a change of network.
+  const line = { state: 'ok', open: new Set(), cut() { line.state = 'cut'; for (const w of line.open) w.close(); line.open.clear(); } };
   await context.routeWebSocket('wss://relay.test/mqtt', (ws) => {
+    if (line.state === 'cut') return ws.close();
+    line.open.add(ws); if (line.state === 'mute') ws.dead = false;
     ws.onMessage((raw) => {
+      if (ws.dead) return;
       const b = [...raw]; let k = 1; while (b[k] > 127) k++; k++;
       const type = b[0] >> 4, len = (b[k] << 8) | b[k + 1];
       if (type === 1) ws.send(Buffer.from([0x20, 2, 0, 0]));
       else if (type === 8) { const n = (b[k + 2] << 8) | b[k + 3]; topics.push([Buffer.from(b.slice(k + 4, k + 4 + n)).toString(), ws]); ws.send(Buffer.from([0x90, 3, 0, 1, 0])); }
-      else if (type === 3) { const t = Buffer.from(b.slice(k + 2, k + 2 + len)).toString(); for (const [name, to] of topics) if (name === t) setTimeout(() => { try { to.send(Buffer.from(b)); } catch { /* gone */ } }, 90); }
+      else if (type === 3) { const t = Buffer.from(b.slice(k + 2, k + 2 + len)).toString(); for (const [name, to] of topics) if (name === t && !to.dead) setTimeout(() => { try { to.send(Buffer.from(b)); } catch { /* gone */ } }, 90); }
     });
   });
+  return line;
 };
 const topics = [];
 
@@ -106,7 +112,7 @@ const groups = {
     check('two devices: a reload comes back', await b.waitForFunction(() => game.state === 'play' && game.partnerHere && game.active === 1, null, { timeout: 14000 }).then(() => true, () => false));
     await a.waitForTimeout(500); check('two devices: the challenge came back too', await pillars(b) === await pillars(a), await pillars(b));
     const c = await go(DESK, `#join-${code.toLowerCase()}`); await c.waitForTimeout(1500); check('two devices: a third device is told the game is full', /already has two/.test(await c.innerText('#say')), await c.innerText('#say'));
-    await c.context().close(); await b.context().close(); await a.waitForTimeout(6800); check('two devices: Player 1 is told when the other goes', await a.evaluate(() => !game.partnerHere && /Water Girl lost/.test(document.querySelector('#toast').textContent)));
+    await c.context().close(); await b.context().close(); await a.waitForTimeout(6800); check('two devices: Player 1 is told when the other goes', await a.evaluate(() => !game.partnerHere && /Waiting for Water Girl/.test(document.querySelector('#toast').textContent)));
     check('two devices: no errors', !a.errors.length && !b.errors.length && !c.errors.length, [...a.errors, ...b.errors, ...c.errors].join()); await a.context().close();
   },
   async 'home: layout'() {
@@ -416,6 +422,22 @@ const groups = {
     });
     check('150 seconds of wandering: no hero or camera is lost', !bad.length, bad.join('; '));
     check('3D world: no errors', !p.errors.length, p.errors.join()); await p.context().close();
+  },
+  async '3d: a match with a bad connection'() {
+    const go = async (o, hash) => { const { defaultBrowserType: _, ...rest } = o, c = await browser.newContext(rest), line = await relay(c), p = await c.newPage(); p.line = line; p.errors = []; p.on('pageerror', (e) => p.errors.push(e.message)); await p.goto(`${SITE}3d-world/?test${hash}`); await ready(p); return p; };
+    // The worlds run without drawing, and whoever plays walks about and wakes a pillar every two seconds.
+    const run = (p) => p.evaluate(() => { let t = performance.now(), left = 0, n = 0; const mine = [['fire', 'earth', 'dendro'], ['water', 'air', 'cryo']]; setInterval(() => { const now = performance.now(); left += Math.min(0.2, (now - t) / 1000); t = now; if (game.state === 'play') while (left >= 1 / 60) { left -= 1 / 60; game.step(); if (!game.waiting && ++n % 120 === 0 && window.playing) { const me = game.heroes[game.active], q = game.run.pillars.find((o) => !o.away && mine[game.active].includes(o.element)); if (q) { me.moveTo({ x: q.position.x + 2, y: q.position.y - 0.8, z: q.position.z }); me.setElement(q.element); me.burst(); game.duo.burst(); game.run.claim(game.active, q.element); } } } else left = 0; share(); }, 50); window.playing = true; });
+    const a = await go(DESK, ''); await a.click('#two'); await a.waitForTimeout(500); const b = await go(PHONE, `#join-${(await a.innerText('#code')).toLowerCase()}`);
+    await a.waitForSelector('#startduo:enabled', { timeout: 9000 }); await run(a); await run(b); await a.click('#startduo'); await enter(a); await b.waitForFunction(() => game.state === 'play' && game.run && game.mode === 'duo', null, { timeout: 9000 }); await calm(a); await calm(b); await a.waitForTimeout(5000);
+    const state = (p) => p.evaluate(() => ({ points: game.run.points.join(), left: game.run.left, waiting: game.waiting, toast: document.querySelector('#toast').textContent, spots: game.run.pillars.map((q) => [Math.round(q.next.x), Math.round(q.next.z)]).join() }));
+    for (const [name, harm, heal, most] of [['the line is cut', () => b.line.cut(), () => { b.line.state = 'ok'; }, 9], ['the line goes silent', () => { for (const w of b.line.open) w.dead = true; }, () => {}, 16]]) {
+      harm(); await a.waitForTimeout(4500); const [x, y] = [await state(a), await state(b)]; check(`bad connection, ${name}: both wait`, x.waiting && y.waiting && /Waiting for Water Girl/.test(x.toast) && /Waiting for Fire Boy/.test(y.toast), `${x.toast} ${y.toast}`);
+      if (name === 'the line is cut') { await shot(b, 'two-waiting'); await a.waitForTimeout(3000); } const z = await state(a); check(`bad connection, ${name}: the clock stands still`, z.left === x.left && z.points === x.points);
+      heal(); const t = Date.now(); const ok = await a.waitForFunction(() => !game.waiting, null, { timeout: most * 1000 }).then(() => true, () => false); check(`bad connection, ${name}: it goes on by itself`, ok, `${((Date.now() - t) / 1000).toFixed(1)} s`);
+      await a.waitForTimeout(5000); for (const p of [a, b]) await p.evaluate(() => { window.playing = false; }); await a.waitForTimeout(2200);
+      const [p, q] = [await state(a), await state(b)]; check(`bad connection, ${name}: both screens agree again`, p.points === q.points && p.spots === q.spots && Math.abs(p.left - q.left) < 0.6 && p.points !== z.points, `${z.points} ${p.points} ${q.points}`); for (const p of [a, b]) await p.evaluate(() => { window.playing = true; });
+    }
+    check('bad connection: no errors', !a.errors.length && !b.errors.length, [...a.errors, ...b.errors].join()); await a.context().close(); await b.context().close();
   },
   async '3d: live'() {
     // The real loop, drawing by itself, on a small window.
