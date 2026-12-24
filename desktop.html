@@ -29,8 +29,8 @@ h2{font-size:34px;margin-bottom:6px}
 .levels canvas{width:100%;display:block;border-bottom:4px solid var(--ink)}
 .levels li>div:not(.pick){display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px 0}
 .levels h3{font-size:20px}.levels p{margin:4px 14px 12px;flex:1}
-.pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 14px 18px}.pick button{padding-inline:6px}.pick button+button{background:var(--gold)}
-.stars{display:flex;flex:none}.stars svg{width:20px;height:20px;fill:#2a292e;stroke:var(--ink);stroke-width:1.5}.stars .on{fill:var(--gold)}.stars.big{justify-content:center;gap:8px}.stars.big svg{width:64px;height:64px}
+.levels .times{flex:none;margin-top:-8px;opacity:.8}.pick{display:grid;padding:0 14px 18px}.pick button{padding-inline:6px}.pick button{background:var(--gold)}
+.stars{display:flex;flex:none}.stars svg{width:20px;height:20px;fill:#2a292e;stroke:var(--ink);stroke-width:1.5}.stars .on{fill:var(--gold)}.stars.big{justify-content:center;gap:8px}.stars.big svg{width:min(64px,15vw);height:min(64px,15vw)}
 .part{font-size:24px;margin-top:26px}
 .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:36px}
 .how ul{list-style:none;margin:12px 0 0;padding:0}.how li{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;padding:10px 0;border-top:2px solid #45444a}
@@ -80,7 +80,7 @@ main .head h2{font-size:calc(42*var(--u));margin:0 0 calc(4*var(--u))}.head p{ma
 <div class="land">
 <h1>Twin Elements</h1><p class="other"><a href="phones.html#phones"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M16 17H3V3h20v3M10 17v4M6 21h8M18 9h8v12h-8z"/></svg>Play on two devices</a></p>
 <main>
-<div class="head"><img src="emblem.webp" width="116" height="116" alt=""><h2>Pick a level</h2><p>Play any level against the clock or take your time. Stars are for reaching both doors, finding every gem and never falling.</p></div>
+<div class="head"><img src="emblem.webp" width="116" height="116" alt=""><h2>Pick a level</h2><p>The clock starts by itself on every level. Stars are for reaching both doors, finding every gem, never falling and finishing within the time limit.</p></div>
 <h3 class="part">Part 1</h3><ol id="levels" class="levels"></ol>
 <h3 class="part">Part 2</h3><ol id="levels2" class="levels"></ol>
 <h3 class="part">Part 3</h3><ol id="levels3" class="levels"></ol>
@@ -1078,13 +1078,15 @@ function hint(W,fx,n){
   const [x,y]=W.def.tips[n],near=W.players.some(p=>!p.dead&&Math.abs(p.x+14-x*T)<3.4*T&&p.y+23-y*T>-.8*T&&p.y+23-y*T<3.7*T);
   return fx.hints[n]=Math.max(0,Math.min(1,(fx.hints[n]||0)+(near?.07:-.035)));
 }
-// The Part 3 clock always runs: up from zero, or down when the level is timed.
-function runClock(c,W,left,size){
-  const s=Math.max(0,left==null?Math.floor(W.time/60):Math.ceil(left)),two=n=>String(n).padStart(2,'0'),low=left!=null&&left<15&&(W.time>>4)%2;
-  c.beginPath();c.roundRect(640-size*2.35,2,size*4.7,37,18);paint(c,'#1d1b22',low?'#ff6a4a':'#ffd84f',3);
-  const x=640-size*1.6;c.beginPath();c.arc(x,21,size*.4,0,TAU);paint(c,'#f7f3e8',INK,2.5);c.beginPath();c.moveTo(x,21-size*.25);c.lineTo(x,21);c.lineTo(x+size*.18,21);c.strokeStyle=INK;c.lineWidth=2.5;c.stroke();
-  words(c,`${two(s/60|0)}:${two(s%60)}`,640+size*.45,22,size,low?'#ff6a4a':'#fff');
+// The clock starts by itself on every level and counts up beside the time limit. Passing the limit only costs a star.
+function runClock(c,W,size){
+  const s=Math.floor(W.time/60),L=W.def.limit,left=L-W.time/60,two=n=>String(n).padStart(2,'0'),over=left<0,low=!over&&left<15&&(W.time>>4)%2,tone=over||low?'#ff8a6a':'#fff',w=size*6.5;
+  c.beginPath();c.roundRect(640-w/2,2,w,37,18);paint(c,'#1d1b22',over||low?'#ff6a4a':'#ffd84f',3);
+  const x=640-size*2.55;c.beginPath();c.arc(x,21,size*.4,0,TAU);paint(c,'#f7f3e8',INK,2.5);c.beginPath();c.moveTo(x,21-size*.25);c.lineTo(x,21);c.lineTo(x+size*.18,21);c.strokeStyle=INK;c.lineWidth=2.5;c.stroke();
+  words(c,`${two(s/60|0)}:${two(s%60)}`,640-size*.55,22,size,tone);words(c,`/ ${L/60|0}:${two(L%60)}`,640+size*1.95,23,size*.68,'#cfc8ba');
 }
+// Stars used to stop at three. A best time within the limit already earned the fourth.
+function fourth(save){if(save.v==4)return false;LEVELS.forEach((L,i)=>{const o=save[i];if(o?.stars&&o.best<=L.limit)o.stars=Math.min(4,o.stars+1);});save.v=4;return true;}
 function night(c,W,t,fx){
   nightCv??=Object.assign(document.createElement('canvas'),{width:640,height:360});const n=nightCv.getContext('2d');
   n.setTransform(.5,0,0,.5,0,0);n.globalCompositeOperation='source-over';n.clearRect(0,0,1280,720);n.fillStyle='rgba(8,7,16,.93)';n.fillRect(0,0,1280,720);n.globalCompositeOperation='destination-out';
@@ -1125,12 +1127,12 @@ const Snd={on:true,ctx:null,
 };
 // ---------- Saved progress (this browser only) ----------
 const KEY='twin-elements-v1';let save={};try{save=JSON.parse(localStorage.getItem(KEY))||{};}catch{}
-const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save));}catch{}};
+const store=()=>{try{localStorage.setItem(KEY,JSON.stringify(save));}catch{}};if(fourth(save))store();
 const $=s=>document.querySelector(s),clock=s=>{s=Math.max(0,Math.ceil(s));return `${s/60|0}:${String(s%60).padStart(2,'0')}`;};
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 // ---------- Game ----------
 const PART1=LEVELS.findIndex(l=>l.part2),PART3=LEVELS.findIndex(l=>l.part3);
-const G={state:'home',W:null,n:0,timed:false,fx:new Effects(),shake:0,t:0};
+const G={state:'home',W:null,n:0,fx:new Effects(),shake:0,t:0};
 const cv=$('#game'),cx=cv.getContext('2d');let layer=null;
 const down=new Set(),swaps=[false,false];
 const ACT={KeyW:[0,'up'],KeyA:[0,'left'],KeyD:[0,'right'],KeyS:[0,'down'],ArrowUp:[1,'up'],ArrowLeft:[1,'left'],ArrowRight:[1,'right'],ArrowDown:[1,'down']};
@@ -1157,8 +1159,8 @@ function size(){
 function paper(W,w){const l=document.createElement('canvas');l.width=w;l.height=Math.round(w*9/16);const c=l.getContext('2d');c.scale(w/1280,w/1280);stone(c,W);return l;}
 addEventListener('resize',()=>{if(G.W)size();});
 
-function play(n,timed){
-  Snd.wake();G.n=n;G.timed=timed;G.W=new World(LEVELS[n]);G.fx=new Effects();down.clear();swaps.fill(false);G.shake=0;
+function play(n){
+  Snd.wake();G.n=n;G.W=new World(LEVELS[n]);G.fx=new Effects();down.clear();swaps.fill(false);G.shake=0;
   $('#home').hidden=true;$('#play').hidden=false;$('#box').hidden=true;document.activeElement?.blur();
   layer=null;size();G.state='play';G.fx.say(640,250,LEVELS[n].name,'#fff');G.fx.says[0].k=-.3;
 }
@@ -1168,21 +1170,21 @@ function box(title,body,buttons){
   [...$('#boxbtn').children].forEach((b,i)=>b.addEventListener('click',buttons[i][1]));
   $('#box').hidden=false;$('#boxbtn button').focus({preventScroll:true});
 }
-function pause(){G.state='pause';down.clear();box('Paused',`<p>${LEVELS[G.n].name}, ${G.timed?clock(LEVELS[G.n].limit-G.W.time/60)+' left':LEVELS[G.n].part3?clock(Math.floor(G.W.time/60))+' so far':'no timer'}</p>`,[['Keep playing',resume],['Restart',()=>play(G.n,G.timed)],['All levels',home]]);}
+function pause(){G.state='pause';down.clear();box('Paused',`<p>${LEVELS[G.n].name}, ${clock(Math.floor(G.W.time/60))} so far, time limit ${clock(LEVELS[G.n].limit)}</p>`,[['Keep playing',resume],['Restart',()=>play(G.n)],['All levels',home]]);}
 function resume(){$('#box').hidden=true;document.activeElement?.blur();G.state='play';}
 function home(){G.state='home';G.W=null;$('#play').hidden=true;$('#home').hidden=false;cards();const at=document.querySelector(`button[data-n="${G.n}"]`);G.n>=PART1&&at?at.scrollIntoView({block:'center'}):scrollTo(0,0);}
 function mute(){Snd.on=!Snd.on;$('#mute').textContent=Snd.on?'Sound on':'Sound off';$('#mute').setAttribute('aria-pressed',Snd.on);}
 const star=(on)=>`<svg viewBox="0 0 24 24" class="${on?'on':''}" aria-hidden="true"><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1-6.3-3.6-6.3 3.6 1.5-7.1L1.8 9.4 9 8.6z"/></svg>`;
 function win(){
-  const W=G.W,L=LEVELS[G.n],s=W.time/60,got=W.gems.filter(g=>g.got).length,marks=[true,got==W.gems.length,W.falls==0],k=marks.filter(Boolean).length;
-  const o=save[G.n]??={stars:0};o.stars=Math.max(o.stars,k);if(G.timed||L.part3)o.best=Math.min(o.best??1e9,s);if(!G.timed)o.free=true;store();
+  const W=G.W,L=LEVELS[G.n],s=W.time/60,got=W.gems.filter(g=>g.got).length,marks=[true,got==W.gems.length,W.falls==0,s<=L.limit],k=marks.filter(Boolean).length;
+  const o=save[G.n]??={stars:0};o.stars=Math.max(o.stars,k);o.best=Math.min(o.best??1e9,s);store();
   G.state='win';[0,4,7,12].forEach((n,i)=>setTimeout(()=>Snd.tone(392*2**(n/12),.35,'triangle',.14),i*110));
   setTimeout(()=>{if(G.state!='win')return;const last=G.n==LEVELS.length-1;
-    box(last?'The storm is over!':G.n==PART3-1?'The Storm King has fallen!':G.n==PART1-1?'Part 1 complete!':'Level complete',`<div class="stars big" role="img" aria-label="${k} of 3 stars">${marks.map(star).join('')}</div>
-    <p>${['Reached the doors','All gems','No falls'].map((t,i)=>`<span class="${marks[i]?'yes':'no'}">${t}${i==1?` (${got}/${W.gems.length})`:i==2&&W.falls?` (${W.falls})`:''}</span>`).join('')}</p><p>${G.timed?`${clock(L.limit-s)} left on the clock`:`Finished in ${clock(s)}`}</p>`,
-    [...(last?[]:[[G.n==PART1-1?'Start Part 2':G.n==PART3-1?'Start Part 3':'Next level',()=>play(G.n+1,G.timed)]]),['Play again',()=>play(G.n,G.timed)],['All levels',home]]);},900);
+    box(last?'The storm is over!':G.n==PART3-1?'The Storm King has fallen!':G.n==PART1-1?'Part 1 complete!':'Level complete',`<div class="stars big" role="img" aria-label="${k} of 4 stars">${marks.map(star).join('')}</div>
+    <p>${['Reached the doors','All gems','No falls','In time'].map((t,i)=>`<span class="${marks[i]?'yes':'no'}">${t}${i==1?` (${got}/${W.gems.length})`:i==2&&W.falls?` (${W.falls})`:''}</span>`).join('')}</p><p>Finished in ${clock(s)}, time limit ${clock(L.limit)}</p>`,
+    [...(last?[]:[[G.n==PART1-1?'Start Part 2':G.n==PART3-1?'Start Part 3':'Next level',()=>play(G.n+1)]]),['Play again',()=>play(G.n)],['All levels',home]]);},900);
 }
-function lose(title,text){G.state='lose';down.clear();Snd.tone(220,.6,'sawtooth',.08,70);setTimeout(()=>{if(G.state=='lose')box(title,`<p>${text}</p>`,[['Try again',()=>play(G.n,G.timed)],...(G.timed?[[LEVELS[G.n].part3?'Play with no limit':'Play without timer',()=>play(G.n,false)]]:[]),['All levels',home]]);},700);}
+function lose(title,text){G.state='lose';down.clear();Snd.tone(220,.6,'sawtooth',.08,70);setTimeout(()=>{if(G.state=='lose')box(title,`<p>${text}</p>`,[['Try again',()=>play(G.n)],['All levels',home]]);},700);}
 
 const TINT={fire:['#ff5a1f','#ffc23a'],earth:['#f0b02c','#9b6b3e'],dendro:['#7ddc5a','#2f8f2c'],cryo:['#dff8ff','#8fdcf5'],electro:['#c78bff','#f6dcff'],water:['#22b4ff','#b4ecff'],air:['#ffffff','#c4e6ee']};
 function react(e){
@@ -1223,10 +1225,9 @@ function hud(c,W){
     c.beginPath();c.roundRect(x-13,7,26,26,6);paint(c,'#f7f3e8',INK,3);c.fillStyle=INK;c.font=`800 18px ${FONT}`;c.textAlign='center';c.textBaseline='middle';c.fillText(key,x,21);
     els.forEach((el,i)=>badge(c,el,x+dir*(36+i*gap),20,el==cur?16:12,el==cur));words(c,FORMS[cur].name,x+dir*(20+els.length*gap),21,19,COL[cur],dir>0?'left':'right');};
   row(32,'E',W.players[0],1);row(1248,'/',W.players[1],-1);
-  const left=LEVELS[G.n].limit-W.time/60,got=W.gems.filter(g=>g.got).length;
-  if(W.def.part3){runClock(c,W,G.timed?left:null,28);c.translate(66,0);}
-  else words(c,G.timed?clock(left):'No timer',590,21,G.timed?26:18,G.timed&&left<15&&(W.time>>4)%2?'#ff6a4a':'#fff');
-  c.save();c.translate(672,20);c.beginPath();c.moveTo(0,-11);c.lineTo(11,-2);c.lineTo(0,11);c.lineTo(-11,-2);c.closePath();paint(c,'#ffd84f',INK,3);c.restore();words(c,`${got}/${W.gems.length}`,692,21,22,'#fff','left');if(W.def.part3)c.translate(-66,0);
+  const got=W.gems.filter(g=>g.got).length;
+  runClock(c,W,27);c.translate(92,0);
+  c.save();c.translate(672,20);c.beginPath();c.moveTo(0,-11);c.lineTo(11,-2);c.lineTo(0,11);c.lineTo(-11,-2);c.closePath();paint(c,'#ffd84f',INK,3);c.restore();words(c,`${got}/${W.gems.length}`,692,21,22,'#fff','left');c.translate(-92,0);
 }
 let last=0,acc=0;
 function frame(now){
@@ -1243,20 +1244,19 @@ function tickOnce(k){
     W.step(k||keys());for(const e of W.ev)react(e);W.ev=[];
     for(const p of W.players)if(!p.dead){const x=p.x+14,y=p.y;if(W.time%5==0&&p.el=='fire')G.fx.burst(x,y-12,['#ff8a1c','#ffe25a'],1,.8,-.06);if(p.glide&&W.time%3==0)G.fx.burst(x,y+46,['#fff'],1,1,.01);if(p.el=='water'&&p.on=='W'&&Math.abs(p.vx)>1&&W.time%4==0)G.fx.burst(x,y+44,['#b4ecff'],2,2,.15,1.5);}
     if(W.won)win();else if(W.lost)lose('The poison caught you',`It starts to rise after ${W.def.flood.wait} seconds. Keep climbing.`);
-    else if(G.timed&&W.time/60>=LEVELS[G.n].limit)lose("Time's up",`You had ${clock(LEVELS[G.n].limit)} for ${LEVELS[G.n].name}.`);
   }
   G.fx.step();if(G.shake>0)G.shake-=.6;
 }
 // ---------- Start page ----------
-const card=(L,i)=>{const o=save[i]||{},n=L.part3?i-PART3+1:L.part2?i-PART1+1:i+1;return `<li><canvas width="560" height="315" aria-hidden="true"></canvas><div><h3>${n}. ${L.name}</h3><span class="stars" role="img" aria-label="${o.stars||0} of 3 stars">${[1,2,3].map(k=>star(o.stars>=k)).join('')}</span></div><p>${L.about}${o.best?`. Best ${clock(o.best)}`:''}</p><div class="pick"><button data-n="${i}" aria-label="Play ${L.name} with no ${L.part3?'time limit">No limit':'timer">No timer'}</button><button data-n="${i}" data-t="1" aria-label="Play ${L.name} timed, ${clock(L.limit)}">Timed ${clock(L.limit)}</button></div></li>`;};
+const card=(L,i)=>{const o=save[i]||{},n=L.part3?i-PART3+1:L.part2?i-PART1+1:i+1;return `<li><canvas width="560" height="315" aria-hidden="true"></canvas><div><h3>${n}. ${L.name}</h3><span class="stars" role="img" aria-label="${o.stars||0} of 4 stars">${[1,2,3,4].map(k=>star(o.stars>=k)).join('')}</span></div><p>${L.about}</p><p class="times">Time limit ${clock(L.limit)}${o.best?`, best ${clock(o.best)}`:''}</p><div class="pick"><button data-n="${i}" aria-label="Play ${L.name}, time limit ${clock(L.limit)}">Play</button></div></li>`;};
 function cards(){
   const html=LEVELS.map(card);$('#levels').innerHTML=html.slice(0,PART1).join('');$('#levels2').innerHTML=html.slice(PART1,PART3).join('');$('#levels3').innerHTML=html.slice(PART3).join('');
   document.querySelectorAll('.levels canvas').forEach((c,i)=>{const W=new World(LEVELS[i]),x=c.getContext('2d');thumbs[i]??=paper(W,560);x.scale(560/1280,560/1280);drawWorld(x,W,1,thumbs[i],null,true);});
 }
 const thumbs=[];
-for(const l of document.querySelectorAll('.levels'))l.addEventListener('click',e=>{const b=e.target.closest('button');if(b)play(+b.dataset.n,!!b.dataset.t);});
+for(const l of document.querySelectorAll('.levels'))l.addEventListener('click',e=>{const b=e.target.closest('button');if(b)play(+b.dataset.n);});
 $('#pause').addEventListener('click',()=>G.state=='play'?pause():0);
-$('#restart').addEventListener('click',()=>{if(G.state=='play')play(G.n,G.timed);});
+$('#restart').addEventListener('click',()=>{if(G.state=='play')play(G.n);});
 $('#mute').addEventListener('click',e=>{mute();e.currentTarget.blur();});
 document.querySelectorAll('canvas[data-el]').forEach(c=>{const x=c.getContext('2d');x.scale(2,2);const a=c.dataset.el.split(' ');a.forEach((el,i)=>badge(x,el,a.length>1?20+i*34:22,22,17));});
 Promise.all([loadHeads(),Promise.race([document.fonts?.load?.('800 20px "Baloo 2"').catch(()=>{}),new Promise(r=>setTimeout(r,1500))])]).then(()=>{cards();requestAnimationFrame(frame);});

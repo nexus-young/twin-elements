@@ -151,10 +151,11 @@ const groups = {
     await p.keyboard.down('d'); await p.keyboard.down('ArrowRight'); await p.waitForTimeout(400); await p.keyboard.up('d'); await p.keyboard.up('ArrowRight');
     const after = await at(); check('2D: both players move together', after[0] > before[0] + 5 && after[1] > before[1] + 5);
     await p.keyboard.press('Escape'); check('2D: Home shows on pause', await p.locator('#gohome').isVisible()); await shot(p, '2d-pause');
-    await p.evaluate(() => play(20, false)); await p.waitForTimeout(700); check('2D: Part 3 opens', await p.evaluate(() => G.n === 20 && G.state === 'play' && G.W.def.part3)); await shot(p, '2d-part3');
+    await p.evaluate(() => play(20)); await p.waitForTimeout(700); check('2D: Part 3 opens', await p.evaluate(() => G.n === 20 && G.state === 'play' && G.W.def.part3)); await shot(p, '2d-part3');
     // Finish a level through the game's own rules, then check what it saved.
-    await p.evaluate(() => { play(2, true); G.W.time = 600; G.W.won = true; }); await p.waitForTimeout(1300);
+    await p.evaluate(() => { play(2); G.W.time = 600; G.W.won = true; }); await p.waitForTimeout(1300);
     const save = await p.evaluate(() => JSON.parse(localStorage.getItem('twin-elements-v1')));
+    check('2D: four stars to earn, and one Play button on each level', await p.locator('#levels li').first().locator('.stars').getAttribute('aria-label') === '3 of 4 stars' && await p.locator('#levels .pick button').count() === 8);
     check('2D: a new result is saved next to the old ones', save[2]?.stars > 0 && save[2].best > 0 && save[0].stars === 3 && save[4].best === 61.5, JSON.stringify(save));
     await p.goto(SITE + '3d-world/?test'); await ready(p);
     await play(p); await p.evaluate(() => { game.run.wake(game.run.pillars[0]); game.run.left = 0.01; game.step(); }); await p.waitForSelector('#results:visible');
