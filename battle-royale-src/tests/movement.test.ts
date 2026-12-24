@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FollowCamera } from '../src/cameras/followCamera';
-import { Hero } from '../src/characters/hero';
+import { Hero, SPRINT } from '../src/characters/hero';
 import { Combat } from '../src/combat/combat';
 import { idle, type Intent } from '../src/controls/intent';
 import { EventBus } from '../src/core/events';
@@ -48,9 +48,19 @@ describe('heroes', () => {
     const h = make(), seen: string[] = []; let bursts = 0;
     events.on('switch', (e) => seen.push(e.element)); events.on('burst', () => bursts++);
     for (let i = 0; i < 4; i++) h.step({ ...idle(), switchElement: true }, 0, STEP);
-    expect(seen).toEqual(['earth', 'dendro', 'electro', 'fire']);
+    expect(seen).toEqual(['earth', 'dendro', 'fire', 'earth']);
     for (let i = 0; i < 30; i++) h.step({ ...idle(), burst: true }, 0, STEP);
     expect(bursts).toBe(1);
+  });
+  it('keeps Electro for 20 seconds, then goes back', () => {
+    const h = make(); h.setElement('earth'); h.become('electro');
+    go(h, {}, 19.8); expect(h.element).toBe('electro');
+    go(h, {}, 0.4); expect(h.element).toBe('earth');
+    h.become('electro'); h.step({ ...idle(), switchElement: true }, 0, STEP); expect(h.element).toBe('earth');
+  });
+  it('sprints faster than it walks', () => {
+    const h = make(); go(h, { y: 1, sprint: true }, 2);
+    expect(h.speed).toBeCloseTo(6.4 * SPRINT, 1);
   });
   it('only Fire can stay in lava', () => {
     let falls = 0; events.on('fell', () => falls++);

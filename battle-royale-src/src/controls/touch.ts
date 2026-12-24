@@ -15,10 +15,13 @@ export class Touch {
   private held = new Map<string, Set<number>>([['jump', new Set()], ['burst', new Set()]]);
   private fresh = new Set<string>();
   private turn = { yaw: 0, pitch: 0 };
+  private sprinting = false;
   private knob: HTMLElement;
+  private sprintButton: HTMLElement;
 
-  constructor(private pad: HTMLElement, private stickBox: HTMLElement, buttons: Record<'jump' | 'burst' | 'switch' | 'hero', HTMLElement>, surface: HTMLElement, onHero: () => void) {
+  constructor(private pad: HTMLElement, private stickBox: HTMLElement, buttons: Record<'jump' | 'burst' | 'switch' | 'hero' | 'sprint', HTMLElement>, surface: HTMLElement, onHero: () => void) {
     this.knob = stickBox.querySelector('.knob')!;
+    this.sprintButton = buttons.sprint;
     const grab = (el: HTMLElement, e: PointerEvent) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* the finger may already be up */ } };
     const release = (el: HTMLElement, done: (e: PointerEvent) => void) => { for (const n of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) el.addEventListener(n, done); };
 
@@ -59,6 +62,11 @@ export class Touch {
     out.jumpHeld = this.held.get('jump')!.size > 0 || out.jumpPressed;
     out.switchElement = this.fresh.has('switch');
     out.burst = this.burst.step(this.held.get('burst')!.size > 0, dt) === 'hold';
+    // One tap sprints until the stick is let go, which leaves the thumb free to jump and look around.
+    if (this.fresh.has('sprint')) this.sprinting = !this.sprinting;
+    if (!out.x && !out.y) this.sprinting = false;
+    out.sprint = this.sprinting;
+    if (this.sprintButton.ariaPressed !== String(this.sprinting)) this.sprintButton.ariaPressed = String(this.sprinting);
     this.fresh.clear();
     return out;
   }
@@ -66,7 +74,7 @@ export class Touch {
   /** The camera turn swiped since the last call. */
   takeTurn(): { yaw: number; pitch: number } { const t = this.turn; this.turn = { yaw: 0, pitch: 0 }; return t; }
 
-  clear(): void { this.stick = null; this.swipes.clear(); this.held.forEach((s) => s.clear()); this.fresh.clear(); this.burst.cancel(); this.knob.style.transform = ''; }
+  clear(): void { this.stick = null; this.swipes.clear(); this.held.forEach((s) => s.clear()); this.fresh.clear(); this.burst.cancel(); this.sprinting = false; this.sprintButton.ariaPressed = 'false'; this.knob.style.transform = ''; }
 }
 
 /** Dragging with the mouse turns the camera of the half it started in. */

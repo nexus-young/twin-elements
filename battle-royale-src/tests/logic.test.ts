@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { Combat } from '../src/combat/combat';
 import { ACTIONS, DEFAULT_BINDINGS, readBindings, rebind } from '../src/controls/actions';
-import { Keyboard } from '../src/controls/keyboard';
+import { Keyboard, SPRINT_AFTER } from '../src/controls/keyboard';
 import { HOLD_TIME, TapHold } from '../src/controls/tapHold';
+import { DOUBLE_TAP, ElectroPact, TOGETHER } from '../src/combat/electro';
+import type { Link, Packet } from '../src/net/link';
+import { readCode, Session } from '../src/net/session';
 import { EventBus } from '../src/core/events';
 import { ALL_ELEMENTS, type HeroId } from '../src/core/types';
 import { Gems } from '../src/gems/gems';
@@ -77,6 +80,60 @@ describe('keys', () => {
       r.forEach((x, n) => { if (x.switchElement) seen.push(`tap${n}`); if (x.burst) seen.push(`hold${n}`); });
     }
     expect(seen).toEqual(['tap0', 'hold1']);
+  });
+});
+
+describe('sprint', () => {
+  it('starts after forward has been held, and ends when it is let go', () => {
+    const k = new Keyboard(DEFAULT_BINDINGS); let t = 0;
+    k.press('KeyW'); k.press('ArrowLeft');
+    while (!k.read(DT)[0].sprint) t += DT;
+    expect(t).toBeCloseTo(SPRINT_AFTER, 1);
+    expect(k.read(DT)[1].sprint).toBe(false);
+    k.release('KeyW'); expect(k.read(DT)[0].sprint).toBe(false);
+  });
+});
+
+describe('Electro', () => {
+  const double = (p: ElectroPact, hero: HeroId, at: number) => { p.tap(hero, at - 0.2, 'fire'); return p.tap(hero, at, 'earth'); };
+  it('needs both players to double tap together', () => {
+    const p = new ElectroPact();
+    expect(double(p, 0, 5)).toBe(true); expect(p.agreed(5)).toBe(false);
+    double(p, 1, 5 + TOGETHER * 0.8); expect(p.agreed(5 + TOGETHER * 0.8)).toBe(true);
+    expect(p.from[0]).toBe('fire');
+    const late = new ElectroPact(); double(late, 0, 5); double(late, 1, 5 + TOGETHER * 1.2); expect(late.agreed(5 + TOGETHER * 1.2)).toBe(false);
+  });
+  it('takes two quick taps, not two slow ones', () => {
+    const p = new ElectroPact(); p.tap(0, 1, 'fire');
+    expect(p.tap(0, 1 + DOUBLE_TAP * 1.1, 'earth')).toBe(false);
+  });
+});
+
+describe('two devices', () => {
+  const pair = () => {
+    const states = new Map<string, Packet>(), all: Session[] = [];
+    const device = (me: string) => {
+      const link: Link = { me, up: true, peers: () => [...states].filter(([id]) => id !== me).map(([id, s]) => ({ id, s })), send: (s) => { states.set(me, structuredClone(s)); }, open: () => {}, wake: () => {}, close: () => {} };
+      const s = new Session(link, () => {}); all.push(s); return s;
+    };
+    return { states, device, settle: () => { for (let i = 0; i < 4; i++) all.forEach((s) => { s.update(); s.send(); }); } };
+  };
+  it('gives the guest the hero that Player 1 left, and starts both', () => {
+    const { device, settle } = pair(), a = device('a'), b = device('b');
+    a.sit({ code: 'abcde', host: true, hero: 0, going: false }); a.start(); expect(a.going).toBe(false);
+    b.sit({ code: 'abcde', host: false, hero: 1, going: false }); settle();
+    expect(b.hero).toBe(1); a.pick(1); settle(); expect(b.hero).toBe(0);
+    b.start(); expect(b.going).toBe(false); a.start(); settle(); expect(b.going).toBe(true);
+  });
+  it('turns a third device away, and lets a new one in when the guest leaves', () => {
+    const { device, settle, states } = pair(), a = device('a'), b = device('b'), c = device('c');
+    a.sit({ code: 'abcde', host: true, hero: 0, going: false }); b.sit({ code: 'abcde', host: false, hero: 1, going: false }); settle();
+    c.sit({ code: 'abcde', host: false, hero: 1, going: false }); settle();
+    expect(c.trouble).toBe('full'); expect(c.mate).toBeNull(); expect(b.mate).not.toBeNull();
+    b.leave(); states.delete('b'); settle(); expect(c.trouble).toBeNull(); expect(c.mate).not.toBeNull();
+  });
+  it('reads a code from what people paste', () => {
+    expect(readCode(' ABC23 ')).toBe('abc23'); expect(readCode('https://x.y/z/#join-abc23')).toBe('abc23'); expect(readCode('abcd')).toBeNull(); expect(readCode('')).toBeNull();
   });
 });
 

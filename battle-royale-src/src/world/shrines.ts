@@ -22,13 +22,19 @@ export class ShrineProgress {
 
   /** Only a burst of the shrine's own element wakes it. */
   hit(shrine: ElementId, by: ElementId, at: Vec3): boolean {
-    if (by !== shrine || this.lit.has(shrine)) return false;
+    return by === shrine && this.wake(shrine, at);
+  }
+
+  wake(shrine: ElementId, at: Vec3): boolean {
+    if (this.lit.has(shrine)) return false;
     this.lit.add(shrine);
     this.events.emit('shrine', { element: shrine, lit: this.lit.size, total: this.all.length, at });
     return true;
   }
 
   reset(): void { this.lit.clear(); }
+  /** Takes over the shrines of the player who started the game. */
+  replace(lit: readonly ElementId[]): void { this.lit = new Set(lit); }
 }
 
 function emblemPlate(e: ElementId): CanvasTexture {

@@ -1,6 +1,7 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Intent } from '../controls/intent';
 import { BURST_COOLDOWN, type Combat } from '../combat/combat';
+import { ELECTRO_TIME } from '../combat/electro';
 import { ELEMENTS } from '../combat/elements';
 import type { EventBus } from '../core/events';
 import { HERO_ELEMENTS, type ElementId, type HeroId, type Vec3 } from '../core/types';
@@ -12,6 +13,8 @@ const HALF = 0.42, RADIUS = 0.36, SKIN = 0.02;
 /** From the middle of the capsule down to the soles. */
 export const FEET = HALF + RADIUS + SKIN;
 const COYOTE = 0.1, BUFFER = 0.12, SINK_TIME = 0.35;
+/** How much faster a sprint is. */
+export const SPRINT = 1.5;
 
 /** Moves one hero through the world. It has no idea how the hero looks. */
 export class Hero {
@@ -26,6 +29,8 @@ export class Hero {
   grounded = false;
   gliding = false;
   cooldown = 0;
+  /** Seconds of Electro left, or 0. */
+  charged = 0;
   private elementAt = 0;
   private body: RAPIER.RigidBody;
   private collider: RAPIER.Collider;
@@ -50,32 +55,39 @@ export class Hero {
     this.mover.setCharacterMass(3);
   }
 
-  get element(): ElementId { return HERO_ELEMENTS[this.id][this.elementAt]!; }
+  get element(): ElementId { return this.charged > 0 ? 'electro' : this.ownElement; }
+  /** The hero's own form, which Electro covers for a while. */
+  get ownElement(): ElementId { return HERO_ELEMENTS[this.id][this.elementAt]!; }
   get speed(): number { return Math.hypot(this.velocity.x, this.velocity.z); }
 
-  setElement(e: ElementId): void { this.elementAt = Math.max(0, HERO_ELEMENTS[this.id].indexOf(e)); }
+  setElement(e: ElementId): void {
+    this.charged = e === 'electro' ? ELECTRO_TIME : 0;
+    if (!this.charged) this.elementAt = Math.max(0, HERO_ELEMENTS[this.id].indexOf(e));
+  }
+
+  /** Changes form and lets everyone know. */
+  become(e: ElementId): void { this.setElement(e); this.events.emit('switch', { hero: this.id, element: this.element, at: { ...this.position } }); }
 
   step(intent: Intent, cameraYaw: number, dt: number): void {
     Object.assign(this.before, this.position);
     this.cooldown = Math.max(0, this.cooldown - dt);
-    if (intent.switchElement) {
-      this.elementAt = (this.elementAt + 1) % HERO_ELEMENTS[this.id].length;
-      this.events.emit('switch', { hero: this.id, element: this.element, at: { ...this.position } });
-    }
+    const forms = HERO_ELEMENTS[this.id];
+    if (this.charged > 0) {
+      this.charged = Math.max(0, this.charged - dt);
+      if (intent.switchElement || !this.charged) this.become(this.ownElement); // a tap ends Electro early
+    } else if (intent.switchElement) this.become(forms[(this.elementAt + 1) % forms.length]!);
     if (intent.burst && this.cooldown === 0) {
       this.cooldown = BURST_COOLDOWN;
-      const at = { ...this.position };
-      this.combat.burst({ x: at.x, y: at.y + 0.8, z: at.z }, this.element, this.id);
-      this.events.emit('burst', { hero: this.id, element: this.element, at });
+      this.burst();
     }
 
     const stats = ELEMENTS[this.element], v = this.velocity;
     // The stick is read from where this hero's own camera looks.
     const sin = Math.sin(cameraYaw), cos = Math.cos(cameraYaw);
     const wx = intent.x * cos - intent.y * sin, wz = -intent.x * sin - intent.y * cos;
-    const grip = this.grounded ? 14 : 5, k = 1 - Math.exp(-grip * dt), slow = this.sinking > 0 ? 0.35 : 1;
-    v.x += (wx * stats.speed * slow - v.x) * k;
-    v.z += (wz * stats.speed * slow - v.z) * k;
+    const grip = this.grounded ? 14 : 5, k = 1 - Math.exp(-grip * dt), pace = stats.speed * (this.sinking > 0 ? 0.35 : intent.sprint ? SPRINT : 1);
+    v.x += (wx * pace - v.x) * k;
+    v.z += (wz * pace - v.z) * k;
     const pushing = Math.hypot(wx, wz) > 0.05;
     if (pushing) {
       let d = Math.atan2(wx, wz) - this.facing;
@@ -110,6 +122,21 @@ export class Hero {
     this.body.setNextKinematicTranslation({ x: this.position.x, y: this.position.y + FEET, z: this.position.z });
     if (this.grounded && !was && falling < -5) this.events.emit('land', { hero: this.id, at: { ...this.position } });
     this.checkLiquid(stats.safeIn, dt);
+  }
+
+  burst(): void {
+    const at = { ...this.position };
+    this.combat.burst({ x: at.x, y: at.y + 0.8, z: at.z }, this.element, this.id);
+    this.events.emit('burst', { hero: this.id, element: this.element, at });
+  }
+
+  /** Puts a hero that another device moves in its place. */
+  place(at: Vec3, velocity: Vec3, jump = false): void {
+    if (jump) { this.moveTo(at); Object.assign(this.position, at); }
+    Object.assign(this.before, this.position);
+    Object.assign(this.position, at);
+    Object.assign(this.velocity, velocity);
+    this.body.setNextKinematicTranslation({ x: at.x, y: at.y + FEET, z: at.z });
   }
 
   private checkLiquid(safeIn: 'lava' | 'water' | undefined, dt: number): void {

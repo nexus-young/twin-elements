@@ -42,14 +42,78 @@ const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Checks that every control is on the screen and clear of the others. */
 const apart = async (p, name, card) => {
-  const boxes = await p.evaluate((c) => ['#home', '#shrines', '#tools', c, '#stick', '#t-jump', '#t-switch', '#t-burst', '#t-hero'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, r.left, r.top, r.right, r.bottom]; }), card);
+  const boxes = await p.evaluate((c) => ['#home', '#shrines', '#tools', c, '#stick', '#t-jump', '#t-switch', '#t-burst', '#t-hero', '#t-sprint'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, r.left, r.top, r.right, r.bottom]; }), card);
   const { width, height } = p.viewportSize(), clash = [];
   boxes.forEach((m, i) => boxes.slice(i + 1).forEach((n) => { if (m[1] < n[3] && n[1] < m[3] && m[2] < n[4] && n[2] < m[4]) clash.push(`${m[0]} ${n[0]}`); }));
   check(`${name}: no control overlaps another`, !clash.length, clash.join(', '));
   check(`${name}: controls are on the screen`, boxes.every((q) => q[1] >= 0 && q[2] >= 0 && q[3] <= width && q[4] <= height));
 };
 
+/** A stand-in for the public message relays: passes each message to whoever listens to its topic, a little late. */
+const relay = async (context) => {
+  await context.addInitScript(() => { window.RELAYS = ['wss://relay.test/mqtt']; window.PEERJS_URL = '/missing.js'; });
+  await context.routeWebSocket('wss://relay.test/mqtt', (ws) => {
+    ws.onMessage((raw) => {
+      const b = [...raw]; let k = 1; while (b[k] > 127) k++; k++;
+      const type = b[0] >> 4, len = (b[k] << 8) | b[k + 1];
+      if (type === 1) ws.send(Buffer.from([0x20, 2, 0, 0]));
+      else if (type === 8) { const n = (b[k + 2] << 8) | b[k + 3]; topics.push([Buffer.from(b.slice(k + 4, k + 4 + n)).toString(), ws]); ws.send(Buffer.from([0x90, 3, 0, 1, 0])); }
+      else if (type === 3) { const t = Buffer.from(b.slice(k + 2, k + 2 + len)).toString(); for (const [name, to] of topics) if (name === t) setTimeout(() => { try { to.send(Buffer.from(b)); } catch { /* gone */ } }, 90); }
+    });
+  });
+};
+const topics = [];
+
 const groups = {
+  async '3d: two devices'() {
+    const go = async (o, hash) => {
+      const { defaultBrowserType: _, ...rest } = o, c = await browser.newContext(rest); await relay(c);
+      const p = await c.newPage(); p.errors = []; p.on('pageerror', (e) => p.errors.push(e.message));
+      await p.goto(`${SITE}battle-royale/?test${hash}`); await ready(p); return p;
+    };
+    // Both worlds run by themselves, without drawing, at the pace of a real clock.
+    const run = (p) => p.evaluate(() => { let t = performance.now(), left = 0; setInterval(() => { const now = performance.now(); left += Math.min(0.2, (now - t) / 1000); t = now; if (game.state === 'play') while (left >= 1 / 60) { left -= 1 / 60; game.step(); } else left = 0; share(); }, 50); });
+    const a = await go(DESK, ''), at = (p, i) => p.evaluate((n) => ({ ...game.heroes[n].position, el: game.heroes[n].element }), i);
+    await a.evaluate(() => game.draw(0.1)); await a.click('#two'); await a.waitForTimeout(600); await shot(a, 'two-host');
+    const link = await a.inputValue('#url'), code = await a.innerText('#code');
+    check('two devices: a link and a code are given', link.endsWith(`#join-${code.toLowerCase()}`) && code.length === 5, link);
+    check('two devices: Start waits for Player 2', await a.isDisabled('#startduo'));
+    const b = await go(PHONE, ''); await b.evaluate(() => game.draw(0.1)); await b.tap('#bycode'); await b.fill('#codein', 'ab'); await b.tap('#codego'); check('two devices: a wrong code is explained', (await b.innerText('#codebad')).length > 5); await shot(b, 'two-code');
+    await b.fill('#codein', code); await b.tap('#codego');
+    check('two devices: a phone joins by code', await a.waitForSelector('#startduo:enabled', { timeout: 9000 }).then(() => true, () => false)); await a.waitForTimeout(400);
+    check('two devices: the phone gets the other hero', /Water Girl/.test(await b.innerText('#say')), await b.innerText('#say')); await shot(b, 'two-guest');
+    await run(a); await run(b); await a.click('#startduo'); await b.waitForFunction(() => game.state === 'play', null, { timeout: 9000 }); await a.waitForTimeout(700);
+    check('two devices: each plays one hero', await a.evaluate(() => game.active === 0 && game.mode === 'duo') && await b.evaluate(() => game.active === 1 && document.querySelector('#t-hero').hidden));
+    const a0 = await at(a, 0), b1 = await at(b, 1);
+    await a.keyboard.down('w'); await b.evaluate(() => { const r = document.querySelector('#stick').getBoundingClientRect(), o = { pointerId: 7, bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 - 45 }; document.querySelector('#stick').dispatchEvent(new PointerEvent('pointerdown', o)); });
+    await a.waitForTimeout(1000); await a.keyboard.up('w'); await b.evaluate(() => document.querySelector('#stick').dispatchEvent(new PointerEvent('pointerup', { pointerId: 7 }))); await a.waitForTimeout(900);
+    const [aa, ab, ba, bb] = [await at(a, 0), await at(a, 1), await at(b, 0), await at(b, 1)];
+    check('two devices: both move, and both screens agree', far(a0, aa) > 3 && far(b1, bb) > 3 && far(aa, ba) < 0.25 && far(ab, bb) < 0.25, [far(a0, aa), far(b1, bb), far(aa, ba), far(ab, bb)].map((v) => v.toFixed(2)).join(' '));
+    // Electro: alone, apart, then together.
+    const tapB = () => b.evaluate(async () => { const el = document.querySelector('#t-switch'), o = { pointerId: 9, bubbles: true }; for (let i = 0; i < 2; i++) { el.dispatchEvent(new PointerEvent('pointerdown', o)); el.dispatchEvent(new PointerEvent('pointerup', o)); await new Promise((ok) => setTimeout(ok, 130)); } });
+    const tapA = async () => { for (let i = 0; i < 2; i++) { await a.keyboard.down('e'); await a.waitForTimeout(70); await a.keyboard.up('e'); await a.waitForTimeout(70); } };
+    await tapA(); await a.waitForTimeout(1200); check('two devices: one player alone makes no Electro', (await at(a, 0)).el === 'dendro' && (await at(b, 0)).el === 'dendro');
+    await a.evaluate(() => game.heroes[0].moveTo({ x: 8, y: 0.2, z: 6 })); await a.waitForTimeout(500); await Promise.all([tapA(), tapB()]); await a.waitForTimeout(600);
+    check('two devices: too far apart makes no Electro', (await at(a, 0)).el !== 'electro' && (await at(b, 1)).el !== 'electro');
+    const near = await at(b, 1); await a.evaluate((q) => game.heroes[0].moveTo({ x: q.x + 1.5, y: q.y, z: q.z }), near); await a.waitForTimeout(1100); await Promise.all([tapA(), tapB()]); await a.waitForTimeout(700);
+    const e = [await at(a, 0), await at(a, 1), await at(b, 0), await at(b, 1)].map((q) => q.el); check('two devices: together makes Electro on both screens', e.every((x) => x === 'electro'), e.join());
+    await look(b); await shot(b, 'two-electro');
+    // A burst on one device wakes the shrine on both.
+    await b.evaluate(() => { const s = game.shrines; game.heroes[1].moveTo({ x: 27, y: 0.6, z: 3.4 }); game.heroes[1].setElement('water'); }); await a.waitForTimeout(500); await b.evaluate(() => { game.heroes[1].burst(); game.duo.burst(); }); await a.waitForTimeout(500);
+    check('two devices: a shrine wakes on both', await a.evaluate(() => game.shrines.isLit('water')) && await b.evaluate(() => game.shrines.isLit('water')));
+    // A ball pushed on one device moves on the other.
+    await b.evaluate(() => { const t = game.loose.items[0].body.translation(); game.heroes[1].moveTo({ x: t.x + 1.4, y: t.y + 0.2, z: t.z }); }); await a.waitForTimeout(600); await b.evaluate(() => { game.heroes[1].cooldown = 0; game.heroes[1].burst(); game.duo.burst(); }); await a.waitForTimeout(3500);
+    const ball = (p) => p.evaluate(() => { const t = game.loose.items[0].body.translation(), h = game.loose.items[0].home; return { x: t.x, y: t.y, z: t.z, gone: Math.hypot(t.x - h.x, t.z - h.z) }; }), [pa, pb] = [await ball(a), await ball(b)];
+    check('two devices: a ball ends up in the same place', pb.gone > 1 && far(pa, pb) < 0.8, `${pb.gone.toFixed(1)} ${far(pa, pb).toFixed(2)}`);
+    await a.keyboard.press('Escape'); check('two devices: the menu does not stop the world', await a.evaluate(() => game.state === 'play' && document.querySelector('#menu').open)); await a.click('#resume');
+    // The guest's page reloads in the middle, and comes back to the same game.
+    await b.reload(); await ready(b); await run(b);
+    check('two devices: a reload comes back', await b.waitForFunction(() => game.state === 'play' && game.partnerHere && game.active === 1, null, { timeout: 14000 }).then(() => true, () => false));
+    await a.waitForTimeout(500); check('two devices: progress came back too', await b.evaluate(() => game.shrines.isLit('water')));
+    const c = await go(DESK, `#join-${code.toLowerCase()}`); await c.waitForTimeout(1500); check('two devices: a third device is told the game is full', /already has two/.test(await c.innerText('#say')), await c.innerText('#say'));
+    await c.context().close(); await b.context().close(); await a.waitForTimeout(6800); check('two devices: Player 1 is told when the other goes', await a.evaluate(() => !game.partnerHere && /Water Girl lost/.test(document.querySelector('#toast').textContent)));
+    check('two devices: no errors', !a.errors.length && !b.errors.length && !c.errors.length, [...a.errors, ...b.errors, ...c.errors].join()); await a.context().close();
+  },
   async 'home: layout'() {
     await Promise.all(Object.entries({ desktop: DESK, wide: { viewport: { width: 1920, height: 1080 } }, tablet: { viewport: { width: 820, height: 1180 } }, small: { viewport: { width: 1024, height: 640 } }, tall: TALL, phone: PHONE, tiny: { viewport: { width: 320, height: 568 } } }).map(async ([n, o]) => {
       const p = await open(o, '');
@@ -87,7 +151,8 @@ const groups = {
     await p.reload(); await p.waitForTimeout(600);
     check('2D: an old save still shows', await p.locator('#levels li').first().locator('.stars .on').count() === 3);
     check('2D: 8 + 12 levels', await p.locator('#levels li').count() === 8 && await p.locator('#levels2 li').count() === 12);
-    await p.click('#start'); check('2D: Home is hidden during play', !await p.locator('#gohome').isVisible());
+    check('2D: starts at the levels, with two devices in the top right corner', await p.evaluate(() => { const a = document.querySelector('.other a').getBoundingClientRect(), h = document.querySelector('main h2').getBoundingClientRect(); return innerWidth - a.right < 20 && a.top < 20 && a.bottom < h.top && h.top < 160 && document.documentElement.scrollWidth <= innerWidth; }));
+    await p.locator('#levels .pick button').first().click(); check('2D: Home is hidden during play', !await p.locator('#gohome').isVisible());
     const at = () => p.evaluate(() => G.W.players.map((q) => q.x)), before = await at();
     await p.keyboard.down('d'); await p.keyboard.down('ArrowRight'); await p.waitForTimeout(400); await p.keyboard.up('d'); await p.keyboard.up('ArrowRight');
     const after = await at(); check('2D: both players move together', after[0] > before[0] + 5 && after[1] > before[1] + 5);
@@ -120,7 +185,12 @@ const groups = {
     check('PrtSc jumps from its key-up alone', b[1].y > 0.8 && !b[1].grounded && b[0].grounded, b[1].y.toFixed(2)); await steps(p, 80);
     await p.keyboard.down('e'); await p.keyboard.down('/'); await steps(p, 8); await p.keyboard.up('e'); await steps(p, 30); b = await heroes(p);
     check('tap E changes element while / held makes a burst', b[0].element === 'earth' && b[0].cooldown === 0 && b[1].element === 'water' && b[1].cooldown > 0);
-    await p.keyboard.up('/'); await steps(p, 5); check('letting go after a burst changes nothing', (await heroes(p))[1].element === 'water');
+    await p.keyboard.up('/'); await steps(p, 5); await steps(p, 60);
+    for (let i = 0; i < 2; i++) { await p.keyboard.down('e'); await p.keyboard.down('/'); await steps(p, 4); await p.keyboard.up('e'); await p.keyboard.up('/'); await steps(p, 4); }
+    b = await heroes(p); check('both double tapping side by side makes Electro', b[0].element === 'electro' && b[1].element === 'electro'); await look(p); await shot(p, '3d-electro');
+    await steps(p, 1180); b = await heroes(p); const still = b[0].element === 'electro'; await steps(p, 40); b = await heroes(p); check('Electro ends after 20 seconds', still && b[0].element === 'earth' && b[1].element === 'water', `${b[0].element} ${b[1].element}`);
+    await p.keyboard.down('w'); await steps(p, 40); const walk = await p.evaluate(() => game.heroes[0].speed); await steps(p, 40); const dash = await p.evaluate(() => game.heroes[0].speed); await p.keyboard.up('w'); check('holding forward turns a walk into a sprint', dash > walk * 1.3, `${walk.toFixed(1)} ${dash.toFixed(1)}`); await steps(p, 30);
+    check('letting go after a burst changes nothing', (await heroes(p))[1].element === 'water');
     await p.evaluate(() => { window.f = game.cameras.map((c) => c.yaw); }); await p.keyboard.down('z'); await steps(p, 30); await p.keyboard.up('z');
     check('Z turns only the left camera', await p.evaluate(() => Math.abs(game.cameras[0].yaw - f[0]) > 0.5 && Math.abs(game.cameras[1].yaw - f[1]) < 0.01));
     await p.evaluate(() => { f = game.cameras.map((c) => c.yaw); }); await p.mouse.move(900, 400); await p.mouse.down(); await p.mouse.move(1000, 400, { steps: 4 }); await p.mouse.up();
@@ -187,8 +257,8 @@ const groups = {
     const p = await open(PHONE, 'battle-royale/?test'); await ready(p); await p.evaluate(() => game.draw(0.1)); await shot(p, 'touch-title');
     await p.tap('#play'); await steps(p, 20); await look(p); await shot(p, 'touch-play');
     const cdp = await p.context().newCDPSession(p), mid = async (q) => { const b = await p.locator(q).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
-    const fingers = new Map(), send = (type) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers.values()] });
-    const down = async (id, q) => { fingers.set(id, { ...q, id }); await send('touchStart'); }, move = async (id, q) => { fingers.set(id, { ...q, id }); await send('touchMove'); }, up = async (id) => { fingers.delete(id); await send('touchEnd'); };
+    const fingers = new Map(), send = (type, points = [...fingers.values()]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    const down = async (id, q) => { fingers.set(id, { ...q, id }); await send('touchStart'); }, move = async (id, q) => { fingers.set(id, { ...q, id }); await send('touchMove'); }, up = async (id) => { const gone = fingers.get(id); fingers.delete(id); await send('touchEnd', [gone]); };
     const stick = await mid('#stick'), jump = await mid('#t-jump'), burst = await mid('#t-burst'), sw = await mid('#t-switch');
     const a = await heroes(p), yaw = await p.evaluate(() => game.cameras[0].yaw);
     await down(1, stick); await move(1, { x: stick.x, y: stick.y - 45 });
@@ -199,6 +269,9 @@ const groups = {
     check('three fingers at once: walk, look and jump', far(a[0], b[0]) > 0.4 && b[0].y > 0.8 && Math.abs(turned - yaw) > 0.2, `${far(a[0], b[0]).toFixed(2)} ${b[0].y.toFixed(2)} ${(turned - yaw).toFixed(2)}`);
     await up(3); await up(2); await steps(p, 40); await up(1); await steps(p, 40); const still = await heroes(p); await steps(p, 20); check('the stick lets go', far(still[0], (await heroes(p))[0]) < 0.05);
     await down(4, sw); await up(4); await steps(p, 2); check('switch button changes element', (await heroes(p))[0].element === 'earth');
+    const run = await mid('#t-sprint'); await down(1, stick); await move(1, { x: stick.x, y: stick.y + 45 }); await steps(p, 30); const slow = await p.evaluate(() => game.heroes[0].speed); await down(6, run); await up(6); await steps(p, 30); const fast = await p.evaluate(() => game.heroes[0].speed);
+    check('the sprint button makes the hero run', fast > slow * 1.3, `${slow.toFixed(1)} ${fast.toFixed(1)}`); await look(p); await shot(p, 'touch-sprint'); await up(1); await steps(p, 60); check('sprinting stops with the stick', await p.evaluate(() => document.querySelector('#t-sprint').ariaPressed === 'false'));
+    for (let i = 0; i < 2; i++) { await down(4, sw); await up(4); await steps(p, 6); } check('in single player the follower joins in for Electro', (await heroes(p)).every((h) => h.element === 'electro')); await down(4, sw); await up(4); await steps(p, 2);
     await down(5, burst); await steps(p, 8); await up(5); await steps(p, 4); check('a short press on burst does nothing', (await heroes(p))[0].cooldown === 0);
     await down(5, burst); await steps(p, 30); await up(5); check('holding burst bursts', (await heroes(p))[0].cooldown > 0);
     await p.tap('#t-hero'); await down(1, stick); await move(1, { x: stick.x + 45, y: stick.y }); const c = await heroes(p); await steps(p, 120); b = await heroes(p); await up(1);

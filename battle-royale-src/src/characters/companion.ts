@@ -19,6 +19,7 @@ export class Companion {
     const push = Math.min(1, (gap - NEAR) / 1.5 + 0.25);
     out.x = (dx / gap) * push; out.y = (-dz / gap) * push;
     if (moved < self.speed * dt * 0.3 || moved < 0.01) this.stuck += dt; else this.stuck = Math.max(0, this.stuck - dt * 2);
+    out.sprint = gap > NEAR + 2.5;
     out.jumpPressed = self.grounded && this.stuck > 0.25 && this.stuck % 0.7 < dt;
     out.jumpHeld = true;
     return out;

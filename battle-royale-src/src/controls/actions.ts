@@ -3,7 +3,7 @@ import type { HeroId } from '../core/types';
 export const ACTIONS = ['forward', 'back', 'left', 'right', 'jump', 'element', 'lookLeft', 'lookRight'] as const;
 export type Action = (typeof ACTIONS)[number];
 export const ACTION_NAMES: Record<Action, string> = {
-  forward: 'Forward', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump',
+  forward: 'Forward: keep holding to sprint', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump',
   element: 'Element: tap to switch, hold to burst', lookLeft: 'Turn camera left', lookRight: 'Turn camera right',
 };
 

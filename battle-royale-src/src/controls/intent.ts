@@ -9,6 +9,13 @@ export interface Intent {
   jumpHeld: boolean;
   switchElement: boolean;
   burst: boolean;
+  sprint: boolean;
 }
 
-export const idle = (): Intent => ({ x: 0, y: 0, look: 0, jumpPressed: false, jumpHeld: false, switchElement: false, burst: false });
+export const idle = (): Intent => ({ x: 0, y: 0, look: 0, jumpPressed: false, jumpHeld: false, switchElement: false, burst: false, sprint: false });
+
+/** Joins two sets of controls that move the same hero. The first one's stick wins while it is used. */
+export const either = (a: Intent, b: Intent): Intent => {
+  const move = a.x || a.y ? a : b;
+  return { x: move.x, y: move.y, look: a.look || b.look, jumpPressed: a.jumpPressed || b.jumpPressed, jumpHeld: a.jumpHeld || b.jumpHeld, switchElement: a.switchElement || b.switchElement, burst: a.burst || b.burst, sprint: a.sprint || b.sprint };
+};

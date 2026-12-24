@@ -4,6 +4,9 @@ export interface GameEvents {
   jump: { hero: HeroId; at: Vec3 };
   land: { hero: HeroId; at: Vec3 };
   switch: { hero: HeroId; element: ElementId; at: Vec3 };
+  electro: object;
+  /** Both double tapped, but stood too far apart. */
+  tooFar: object;
   burst: { hero: HeroId; element: ElementId; at: Vec3 };
   fell: { hero: HeroId; into: 'lava' | 'water' | 'sea'; at: Vec3 };
   shrine: { element: ElementId; lit: number; total: number; at: Vec3 };

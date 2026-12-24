@@ -157,7 +157,7 @@ const air = sculpt([
 ]);
 
 // ---------- Cryo ----------
-const cryoSkin = shaded('#a5dcff', '#6cb7ef'), cryoHair = shaded('#8fd6ff', '#3f9fe2');
+const cryoSkin = shaded('#c3e8ff', '#97cef6'), cryoHair = shaded('#b1e3ff', '#74bcee');
 const cryo = sculpt([
   { shape: head, paint: cryoSkin },
   { shape: lock((x, y, z) => smax(z - 0.14 + 0.12 * step(0, 0.35, y), -y - 0.36, 0.05), 0.032), paint: cryoHair, blend: 0.022 },
@@ -214,7 +214,7 @@ const skins: Record<string, Paint> = {
     const cell = Math.sin(Math.round(x * 9 + y * 3) * 12.9 + Math.round(y * 9 - x * 2) * 78.2 + Math.round(z * 8) * 37.7);
     return mix(hex('#97603a'), cell > 0 ? hex('#ab7142') : hex('#7d4c2b'), Math.abs(cell) * 0.32);
   },
-  cryo: (x, y, z) => mix(shaded('#7cc6fb', '#4a9fe6')(x, y, z), hex('#c4e9ff'), step(0.115, 0.1, Math.abs(x)) * step(0.32, 0.34, y) * step(0.03, 0.08, z) * 0.85),
+  cryo: (x, y, z) => mix(shaded('#a3d8fd', '#7abcf0')(x, y, z), hex('#d8f1ff'), step(0.115, 0.1, Math.abs(x)) * step(0.32, 0.34, y) * step(0.03, 0.08, z) * 0.85),
 };
 
 export const FORMS: Record<string, { head: Sculpt; body: Sculpt }> = Object.fromEntries(

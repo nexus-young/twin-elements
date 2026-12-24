@@ -3,7 +3,7 @@
 A co-op game for two, with two ways to play:
 
 - **Challenges**: the original 2D puzzle game, 20 temple levels. On a computer you share one keyboard. On phones, one player starts a game and sends the link, and the other opens it to join.
-- **Battle Royale**: a 3D island to explore together. This is an early version: movement, cameras, elements, bursts and one island. Monsters, bosses, quests and online play are not in it yet.
+- **Battle Royale**: a 3D island to explore together. This is an early version: movement, cameras, elements, bursts and one island. Play alone (one hero, the other follows), on one keyboard, or on two devices joined by a link or a code. Monsters, bosses and quests are not in it yet.
 
 Play: https://nexus-young.github.io/twin-elements/
 

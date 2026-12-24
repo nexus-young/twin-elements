@@ -5,6 +5,8 @@ import { TapHold } from './tapHold';
 
 /** Long enough for a full jump, short enough to stay a tap. */
 const PULSE = 0.3;
+/** How long forward is held before the hero sprints. */
+export const SPRINT_AFTER = 0.8;
 
 /**
  * Both players' keys. Keys are read by their place on the keyboard, so Shift or
@@ -17,6 +19,7 @@ export class Keyboard {
   /** Keys that can't be held, with how much longer they count as down. */
   private pulses = new Map<string, number>();
   readonly element = [new TapHold(), new TapHold()] as const;
+  private forward = [0, 0];
   enabled = false;
 
   constructor(public bindings: Bindings) {}
@@ -51,6 +54,7 @@ export class Keyboard {
     this.down.clear();
     this.pressed.clear();
     this.pulses.clear();
+    this.forward = [0, 0];
     this.element.forEach((t) => t.cancel());
   }
 
@@ -77,6 +81,8 @@ export class Keyboard {
     out.y = +held('forward') - +held('back');
     const long = Math.hypot(out.x, out.y);
     if (long > 1) { out.x /= long; out.y /= long; }
+    this.forward[i] = held('forward') ? this.forward[i]! + dt : 0;
+    out.sprint = this.forward[i]! >= SPRINT_AFTER;
     out.look = +held('lookRight') - +held('lookLeft');
     out.jumpPressed = fresh('jump');
     out.jumpHeld = held('jump');

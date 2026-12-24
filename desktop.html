@@ -49,31 +49,13 @@ h2{font-size:34px;margin-bottom:6px}
 /* Landing page. --u is one pixel of the original picture: 1907 wide, or the 660 in the middle of it on narrow screens. */
 body{background:#211d38 url(stone.webp) center top/1760px auto}
 #home{container-type:inline-size}
-.land{--u:calc(100cqw/1907);--x:0;position:relative;padding-bottom:1px}
-.land::before{content:"";position:absolute;inset:0 0 auto;aspect-ratio:1907/825;background:url(landing.webp) top/100% auto no-repeat}
-header{position:relative;height:calc(566*var(--u));min-height:0;border:0;overflow:visible}
+.land{--u:calc(100cqw/1907);position:relative;padding-top:max(64px,calc(60*var(--u)))}
 h1,.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.tag,#start,#create,.other{position:absolute;left:calc((957 - var(--x))*var(--u));transform:translate(-50%,-50%);margin:0}
-.tag{top:calc(287*var(--u));width:max-content;text-align:center;font-weight:700;font-style:italic;font-size:max(12.5px,calc(25.5*var(--u)));line-height:1.37;color:#fff8e6;text-shadow:0 0 5px #17122e,0 0 5px #17122e,0 2px 3px #17122e,0 0 12px #17122e}
-.tag br+span{display:inline}
-#start,#create{top:calc(388*var(--u));min-width:calc(240*var(--u));height:max(46px,calc(90*var(--u)));padding:.12em .5em 0;display:flex;align-items:center;justify-content:center;gap:.5em;font-weight:800;font-size:max(18px,calc(43*var(--u)));line-height:1;color:#1d1220;white-space:nowrap;border:max(2px,calc(4*var(--u))) solid #35160f;border-radius:max(14px,calc(27*var(--u)));background:linear-gradient(#ffda45,#ffcf1f 55%,#fcc010);box-shadow:inset 0 calc(-8*var(--u)) 0 #d98a12,inset 0 2px 0 #ffeb94,0 calc(4*var(--u)) 0 #35160f,0 0 calc(34*var(--u)) #ffa23c}
-#create{font-size:max(17px,calc(32*var(--u)))}
-#start::before,#create:enabled::before{content:"";width:.6em;height:.7em;margin-top:-.12em;background:#35160f;clip-path:polygon(0 0,100% 50%,0 100%)}
-#start:active,#create:active{transform:translate(-50%,-46%)}
-.other{top:calc(478*var(--u))}
-.other a,.touch{display:flex;align-items:center;justify-content:center;gap:.7em;min-width:calc(322*var(--u));height:max(32px,calc(46*var(--u)));padding:.1em 1.1em 0;font-weight:700;font-size:max(13px,calc(20*var(--u)));line-height:1;white-space:nowrap;text-decoration:none;color:#fff;background:#2b2140d9;border:2px solid #f2ecff;border-radius:99px}
+.other{position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));margin:0}
+.other a{display:flex;align-items:center;gap:8px;min-height:44px;padding:2px 16px 0 14px;font:700 17px/1 "Baloo 2","Arial Rounded MT Bold","Trebuchet MS",sans-serif;white-space:nowrap;text-decoration:none;color:#fff;background:#2b2140e6;border:2px solid #f2ecff;border-radius:99px}
 .other a:hover{background:#44346a}.other a:focus-visible{outline:4px solid #fff;outline-offset:2px}
-.other svg{width:1.4em;height:1.2em;margin-top:-.1em;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.keys{position:relative;margin:0 calc(38*var(--u)) 0 calc(38*var(--u));height:calc(77*var(--u));display:grid;grid-template-columns:916fr 922fr;background:none;color:#fff;font-size:calc(20*var(--u));line-height:1}
-.keys>div,.keys>div:first-child,.keys>div+div{background:none;padding:0 0 0 calc(128*var(--u));display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-start;gap:calc(17*var(--u));white-space:nowrap;font-weight:700}
-.keys>div+div{padding-left:calc(152*var(--u))}
-.keys span{display:inline-flex;align-items:center;gap:calc(4*var(--u))}
-.keys span>kbd:last-of-type{margin-right:calc(8*var(--u))}
-.keys kbd{margin:0;min-width:calc(40*var(--u));height:calc(40*var(--u));padding:.15em 0 0;font-size:calc(20*var(--u));border:max(1px,calc(2*var(--u))) solid #17122e;border-radius:calc(9*var(--u));background:#fbfaf6;box-shadow:0 calc(3*var(--u)) 0 #17122e}
-.keys i{display:block;font-style:normal;line-height:1}.keys .l{rotate:-90deg}.keys .r{rotate:90deg}
-.duo>div,.duo>div:first-child,.duo>div+div{justify-content:center;padding:0}
-.keys .ic{display:none}
-.head{position:relative}.head img{display:none}
+.other svg{width:24px;height:21px;margin-top:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.head{position:relative;display:grid;grid-template-columns:auto 1fr;column-gap:16px;align-items:center}.head img{display:block;grid-row:1/3;width:max(84px,calc(116*var(--u)));height:auto}
 h2{font-size:34px}
 main{position:relative;max-width:none;padding:calc(29*var(--u)) calc(222*var(--u)) 56px}
 main .head h2{font-size:calc(42*var(--u));margin:0 0 calc(4*var(--u))}.head p{margin:0;font-size:max(15px,calc(20.5*var(--u)))}
@@ -86,33 +68,17 @@ main .head h2{font-size:calc(42*var(--u));margin:0 0 calc(4*var(--u))}.head p{ma
 .how{background:#1b172dd9;border:3px solid #120f20;box-shadow:0 0 0 1px #57508a;border-radius:18px;padding:26px 28px}.how li{border-color:#3d3862}
 #box section{background:#33304f}
 @container (max-width:1119px){
-  .land::before{aspect-ratio:1907/566;height:auto}
-  .keys{margin:0 14px;height:auto;font-size:15px;grid-template-columns:1fr 1fr;gap:0}
-  .keys>div,.keys>div:first-child,.keys>div+div{padding:9px 14px;gap:6px 12px;flex-wrap:wrap;justify-content:center}
-  .keys>div:first-child{background:linear-gradient(#c93206,#a82302);border:2px solid #ff7a35;border-radius:99px 0 0 99px;box-shadow:0 0 14px #ff5a1f88}
-  .keys>div+div{background:linear-gradient(#0a62a8,#074a86);border:2px solid #28b0ff;border-radius:0 99px 99px 0;box-shadow:0 0 14px #22b4ff88}
-  .keys span{gap:4px}.keys span>kbd:last-of-type{margin-right:6px}
-  .keys kbd{min-width:28px;height:28px;font-size:15px;border-width:2px;border-radius:7px;box-shadow:0 2px 0 #17122e}
-  .keys .ic{display:block;width:26px;height:30px;flex:none}
   main{padding:24px 24px 56px}main .head h2{font-size:32px}.head p{font-size:16px}
-  .head{display:grid;grid-template-columns:auto 1fr;column-gap:12px;align-items:center}.head img{display:block;grid-row:1/3;width:84px;height:84px}
 }
 @container (max-width:699px){
-  .land{--u:calc(100cqw/660);--x:630}
-  .land::before{aspect-ratio:1320/1502;background-image:url(landing-tall.webp)}
-  header{height:calc(738*var(--u))}
-  .keys{grid-template-columns:1fr;gap:8px}
-  .keys>div:first-child,.keys>div+div{border-radius:26px}
-  main{padding:22px 14px 48px}.head img{width:66px;height:66px}.how{padding:18px 16px}
+  main{padding:22px 14px 48px}.head img{width:66px}.how{padding:18px 16px}
 }
-@media(prefers-reduced-motion:no-preference){#start,#create:enabled{animation:glow 2.4s ease-in-out infinite alternate}@keyframes glow{to{filter:drop-shadow(0 0 14px #ffb347)}}}
 </style>
 </head>
 <body>
 <div id="home">
 <div class="land">
-<header><h1>Twin Elements</h1><p class="tag">Two players, one keyboard, seven elements.<br>Swap, combine and escape the temple.</p><button id="start">Play</button><p class="other"><a href="phones.html#phones"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M16 17H3V3h20v3M10 17v4M6 21h8M18 9h8v12h-8z"/></svg>Play on two devices instead</a></p></header>
-<div class="keys"><div><svg class="ic" viewBox="0 0 26 30" aria-hidden="true"><path fill="#ffb02e" d="M13 0c1 6 10 9 10 18a10 11 0 0 1-20 0c0-4 2-6 4-8 0 3 1 4 2 4 2-4 1-9 4-14z"/><path fill="#fff0a0" d="M13 14c1 4 5 5 5 9a5 5 0 0 1-10 0c0-4 4-5 5-9z"/></svg><span>Player 1, Fire Boy</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span><span><kbd>E</kbd> swap Fire / Earth</span></div><div><svg class="ic" viewBox="0 0 26 30" aria-hidden="true"><path fill="#6fdcff" d="M13 0c3 7 10 12 10 19a10 10 0 0 1-20 0C3 12 10 7 13 0z"/><path fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" d="M8 19a5 5 0 0 0 5 5"/></svg><span>Player 2, Water Girl</span><span><kbd>↑</kbd><kbd aria-label="←"><i class="l">↑</i></kbd><kbd>↓</kbd><kbd aria-label="→"><i class="r">↑</i></kbd> move</span><span><kbd>/</kbd> swap Water / Air</span></div></div>
+<h1>Twin Elements</h1><p class="other"><a href="phones.html#phones"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M16 17H3V3h20v3M10 17v4M6 21h8M18 9h8v12h-8z"/></svg>Play on two devices</a></p>
 <main>
 <div class="head"><img src="emblem.webp" width="116" height="116" alt=""><h2>Pick a level</h2><p>Play any level against the clock or take your time. Stars are for reaching both doors, finding every gem and never falling.</p></div>
 <h3 class="part">Part 1</h3><ol id="levels" class="levels"></ol>
@@ -989,7 +955,6 @@ function cards(){
 }
 const thumbs=[];
 for(const l of document.querySelectorAll('.levels'))l.addEventListener('click',e=>{const b=e.target.closest('button');if(b)play(+b.dataset.n,!!b.dataset.t);});
-$('#start').addEventListener('click',()=>{const n=LEVELS.findIndex((_,i)=>!save[i]);play(n<0?0:n,false);});
 $('#pause').addEventListener('click',()=>G.state=='play'?pause():0);
 $('#restart').addEventListener('click',()=>{if(G.state=='play')play(G.n,G.timed);});
 $('#mute').addEventListener('click',e=>{mute();e.currentTarget.blur();});

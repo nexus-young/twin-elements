@@ -7,8 +7,9 @@ export interface Vec3 { x: number; y: number; z: number }
 export interface GameSystem { step(dt: number): void }
 
 export const HERO_NAMES = ['Fire Boy', 'Water Girl'] as const;
+/** The forms each hero goes through with single taps. Electro is not among them: the two heroes make it together. */
 export const HERO_ELEMENTS: readonly [readonly ElementId[], readonly ElementId[]] = [
-  ['fire', 'earth', 'dendro', 'electro'],
-  ['water', 'air', 'cryo', 'electro'],
+  ['fire', 'earth', 'dendro'],
+  ['water', 'air', 'cryo'],
 ];
 export const ALL_ELEMENTS: readonly ElementId[] = ['fire', 'earth', 'dendro', 'electro', 'water', 'air', 'cryo'];

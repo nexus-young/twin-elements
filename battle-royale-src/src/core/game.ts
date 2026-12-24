@@ -5,12 +5,15 @@ import { Companion } from '../characters/companion';
 import { Hero } from '../characters/hero';
 import { HeroModel } from '../characters/model';
 import { Combat } from '../combat/combat';
+import { ELECTRO_REACH, ELECTRO_TIME, ElectroPact } from '../combat/electro';
 import { Effects } from '../combat/effects';
-import type { Intent } from '../controls/intent';
+import { either, idle, type Intent } from '../controls/intent';
 import type { Keyboard } from '../controls/keyboard';
 import type { Touch } from '../controls/touch';
 import { Gems } from '../gems/gems';
 import { Monsters } from '../monsters/monsters';
+import { Duo } from '../net/duo';
+import type { Packet } from '../net/link';
 import type { SaveData } from '../saves/store';
 import type { IslandDef } from '../world/islands/types';
 import { buildLiquids } from '../world/liquids';
@@ -22,8 +25,9 @@ import { buildSky } from '../world/sky';
 import { EventBus } from './events';
 import type { GameSystem, HeroId, Vec3 } from './types';
 
-export type Mode = 'split' | 'solo';
-export interface GameOptions { canvas: HTMLCanvasElement; mode: Mode; island: IslandDef; physics: Physics; parts: HeroParts; save: SaveData; events: EventBus; keyboard: Keyboard; touch: Touch | null; phone: boolean }
+/** Two players on one screen, one player with a follower, or one of two devices. */
+export type Mode = 'split' | 'solo' | 'duo';
+export interface GameOptions { canvas: HTMLCanvasElement; island: IslandDef; physics: Physics; parts: HeroParts; save: SaveData; events: EventBus; keyboard: Keyboard; touch: Touch | null; phone: boolean }
 
 /** Ties the systems together: reads the controls, moves the world in even steps, then draws it. */
 export class Game {
@@ -38,12 +42,17 @@ export class Game {
   readonly scene = new Scene();
   /** The hero being played when there is one screen. */
   active: HeroId = 0;
+  mode: Mode = 'solo';
+  duo: Duo | null = null;
+  /** Whether the other device can be heard. */
+  partnerHere = false;
   state: 'title' | 'play' | 'pause' = 'title';
   time = 0;
   /** What each hero was last asked to do, for the camera and the screen. */
   readonly intents: [Intent | null, Intent | null] = [null, null];
   private systems: GameSystem[];
   private companion = new Companion();
+  private pact = new ElectroPact();
   private left = 0;
   private paint: { update(time: number, dt: number): void }[];
   private size = { w: 0, h: 0 };
@@ -96,21 +105,66 @@ export class Game {
   step(): void {
     const dt = STEP, keys = this.o.keyboard.read(dt);
     let ask: [Intent, Intent] = keys;
-    if (this.o.mode === 'solo') {
-      const me = this.active, touch = this.o.touch?.read(dt), k = keys[0];
-      const mine: Intent = touch ? { x: touch.x || k.x, y: touch.y || k.y, look: k.look, jumpPressed: touch.jumpPressed || k.jumpPressed, jumpHeld: touch.jumpHeld || k.jumpHeld, switchElement: touch.switchElement || k.switchElement, burst: touch.burst || k.burst } : k;
-      const theirs = this.companion.step(this.heroes[me ? 0 : 1], this.heroes[me], dt);
+    if (this.mode !== 'split') {
+      // With one hero to play, either player's keys and the touch controls all move them.
+      const me = this.active, both = either(keys[0], keys[1]), mine = this.o.touch ? either(this.o.touch.read(dt), both) : both;
+      const theirs = this.mode === 'solo' ? this.companion.step(this.heroes[me ? 0 : 1], this.heroes[me], dt) : idle();
       ask = me ? [theirs, mine] : [mine, theirs];
     }
     this.loose.beforeStep();
     this.heroes.forEach((h, i) => {
-      const follower = this.o.mode === 'solo' && i !== this.active;
+      const other = this.mode !== 'split' && i !== this.active, form = h.element;
       this.intents[i] = ask[i]!;
-      h.step(ask[i]!, follower ? 0 : this.cameras[i]!.yaw, dt);
+      if (other && this.duo) { this.duo.step(dt, this.partnerHere); return; }
+      const cooled = h.cooldown === 0;
+      h.step(ask[i]!, other ? 0 : this.cameras[i]!.yaw, dt);
+      if (ask[i]!.burst && cooled) this.duo?.burst();
+      if (ask[i]!.switchElement && this.pact.tap(h.id, this.time, form)) {
+        this.duo?.doubleTap();
+        if (this.mode === 'solo') this.pact.note(h.id ? 0 : 1, this.time); // the follower joins in
+      }
     });
+    this.makeElectro();
     for (const s of this.systems) s.step(dt);
     this.o.physics.world.step();
     this.time += dt;
+  }
+
+  private makeElectro(): void {
+    if (!this.pact.agreed(this.time)) return;
+    const [a, b] = this.heroes.map((h) => h.position) as [Vec3, Vec3];
+    this.pact.clear();
+    if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > ELECTRO_REACH) { this.o.events.emit('tooFar', {}); return; }
+    this.duo?.pact();
+    this.charge();
+  }
+
+  /** Gives Electro to the heroes this device moves. The partner's device does the same with theirs. */
+  private charge(): void {
+    this.heroes.forEach((h, i) => {
+      if (this.duo && i !== this.active) return;
+      const back = this.pact.from[i]!;
+      if (back !== 'electro') h.setElement(back);
+      h.become('electro');
+    });
+    this.o.events.emit('electro', {});
+  }
+
+  /** Two devices, one hero each. */
+  beginDuo(hero: HeroId, host: boolean): void {
+    this.mode = 'duo'; this.active = hero;
+    this.duo = new Duo(this.heroes[hero], this.heroes[hero ? 0 : 1], this.loose, this.shrines, host);
+    this.begin();
+  }
+
+  /** News from the other device. */
+  hear(id: string, m: Packet): void {
+    if (!this.duo) return;
+    const news = this.duo.hear(id, m), other = this.heroes[this.active ? 0 : 1];
+    for (let i = 0; i < news.bursts; i++) other.burst();
+    if (news.doubleTapped) this.pact.note(other.id, this.time);
+    // Whichever device sees both taps first decides for both, so that they always agree.
+    if (news.electro && this.heroes[this.active].charged < ELECTRO_TIME - 3) { this.pact.clear(); this.charge(); }
   }
 
   /** Moves the world on by the time that has passed, then draws. */
@@ -127,7 +181,7 @@ export class Game {
   }
 
   draw(dt: number, blend = 1): void {
-    const views = this.o.mode === 'split' && this.state !== 'title' ? ([0, 1] as const) : ([this.active] as const);
+    const views = this.mode === 'split' && this.state !== 'title' ? ([0, 1] as const) : ([this.active] as const);
     const turn = this.o.touch?.takeTurn();
     if (turn && this.state === 'play') this.cameras[this.active].look(turn.yaw, turn.pitch);
     const spots: Vec3[] = this.heroes.map((h, i) => {
