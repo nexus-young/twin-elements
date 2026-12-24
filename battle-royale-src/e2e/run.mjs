@@ -1,26 +1,12 @@
 // Plays the built site in real Chrome: npm run build && npm run e2e
 // Screenshots go to e2e/shots. Pass a word to run only the groups whose name holds it.
-import { chromium, devices } from 'playwright-core';
-import { createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
-import http from 'node:http';
-import { extname, join } from 'node:path';
+import { devices } from 'playwright-core';
+import { mkdirSync } from 'node:fs';
+import { serve } from './site.mjs';
 
-const ROOT = new URL('../../', import.meta.url).pathname, SHOTS = new URL('./shots/', import.meta.url).pathname;
+const SHOTS = new URL('./shots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/json' };
-// Served under /twin-elements/, as on GitHub Pages.
-const server = http.createServer((q, r) => {
-  let path = decodeURIComponent(new URL(q.url, 'http://x').pathname);
-  if (!path.startsWith('/twin-elements/')) { r.statusCode = 404; return r.end(); }
-  let file = join(ROOT, path.slice('/twin-elements/'.length));
-  if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
-  if (!existsSync(file)) { r.statusCode = 404; return r.end(); }
-  r.setHeader('content-type', TYPES[extname(file)] ?? 'application/octet-stream');
-  createReadStream(file).pipe(r);
-});
-await new Promise((ok) => server.listen(0, ok));
-const SITE = `http://localhost:${server.address().port}/twin-elements/`;
-const browser = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const { site: SITE, browser, close } = await serve();
 let failed = 0;
 const check = (name, ok, detail = '') => { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail !== '' ? ` (${detail})` : ''}`); };
 const open = async (options, path) => {
@@ -287,6 +273,6 @@ const groups = {
 
 const only = process.argv[2];
 await Promise.all(Object.entries(groups).filter(([n]) => !only || n.includes(only)).map(async ([n, run]) => { try { await run(); } catch (e) { check(n, false, e.message.split('\n').slice(0, 3).join(' ')); } }));
-await browser.close(); server.close();
+await close();
 console.log(failed ? `${failed} failed` : 'All passed');
 process.exitCode = failed ? 1 : 0;

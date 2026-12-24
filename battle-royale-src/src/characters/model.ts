@@ -4,7 +4,7 @@ import type { HeroParts } from './assets';
 import { emblem, face, formName, type Mood } from './faces';
 
 /** What the animation needs to know about the hero this frame. */
-export interface Motion { speed: number; grounded: boolean; rise: number; gliding: boolean; turn: number }
+export interface Motion { speed: number; grounded: boolean; rise: number; gliding: boolean; turn: number; down?: boolean; blink?: boolean }
 
 const HEAD_Y = 1.115;
 const damp = (a: number, b: number, rate: number, dt: number) => a + (b - a) * (1 - Math.exp(-rate * dt));
@@ -26,6 +26,9 @@ export class HeroModel {
   private pop = 1;
   private cast = 0;
   private startled = 0;
+  private hit = 0;
+  private hitSide = 1;
+  private lying = 0;
   private wasGrounded = true;
   private run = 0;
   private air = 0;
@@ -85,7 +88,9 @@ export class HeroModel {
 
   /** Arms up and a fierce face, for a burst. */
   playBurst(): void { this.cast = 1; }
-  playStartled(): void { this.startled = 1.2; }
+  playStartled(seconds = 1.2): void { this.startled = Math.max(this.startled, seconds); }
+  /** A quick swing, left and right in turn. The big one uses both arms. */
+  playAttack(big: boolean): void { this.hit = 1; this.hitSide = big ? 0 : this.hitSide > 0 ? -1 : 1; }
 
   update(dt: number, m: Motion): void {
     this.time += dt;
@@ -99,6 +104,8 @@ export class HeroModel {
     this.pop = damp(this.pop, 1, 10, dt);
     this.cast = Math.max(0, this.cast - dt * 1.7);
     this.startled = Math.max(0, this.startled - dt);
+    this.hit = Math.max(0, this.hit - dt * 4.6);
+    this.lying = damp(this.lying, m.down ? 1 : 0, 9, dt);
 
     const [, armL, armR, legL, legR] = this.bones as [Bone, Bone, Bone, Bone, Bone];
     const swing = Math.sin(this.stride) * this.run, breathe = Math.sin(t * 2.1), cast = Math.sin(Math.min(1, this.cast * 1.6) * Math.PI * 0.5);
@@ -108,14 +115,21 @@ export class HeroModel {
     armL.rotation.set(-swing * 0.8, 0, -lift - flap - 0.03 * breathe);
     armR.rotation.set(swing * 0.8, 0, lift + flap + 0.03 * breathe);
 
+    // The swing: back a little, then through.
+    const strike = this.hit > 0 ? Math.sin((1 - this.hit) ** 0.6 * Math.PI) : 0;
+    if (strike) { if (this.hitSide >= 0) armR.rotation.set(-1.9 * strike, 0, lift + 0.5 * strike); if (this.hitSide <= 0) armL.rotation.set(-1.9 * strike, 0, -lift - 0.5 * strike); }
+
     const bounce = Math.abs(Math.cos(this.stride)) * 0.05 * this.run, wide = 1 + this.squash * 0.16 - this.air * 0.03;
     const birth = 0.72 + 0.28 * this.pop + Math.sin(this.pop * Math.PI) * 0.12;
     this.hips.position.y = bounce;
     this.hips.scale.set(wide * birth, (1 - this.squash * 0.17 + this.air * 0.04 + breathe * 0.008) * birth, wide * birth);
-    this.hips.rotation.set(this.run * 0.13, (1 - this.pop) * 5, -m.turn * 0.08 * this.run);
+    this.hips.rotation.set(this.run * 0.13 + strike * 0.12 - this.lying * 1.45, (1 - this.pop) * 5 - this.hitSide * strike * 0.45, -m.turn * 0.08 * this.run);
+    this.hips.position.y += this.lying * 0.3;
+    // Blinks while nothing can hurt, just after a blow.
+    this.hips.visible = !m.blink || t % 0.16 < 0.1;
     this.neck.rotation.set(-this.run * 0.09 - cast * 0.12 + breathe * 0.012, 0, Math.sin(t * 1.1) * 0.025 * (1 - this.run) + swing * 0.035);
     this.neck.position.y = HEAD_Y + breathe * 0.006 - this.squash * 0.05;
 
-    this.setMood(this.startled > 0 ? 'startled' : this.cast > 0.1 ? 'fierce' : t % 3.7 < 0.13 ? 'blink' : 'calm');
+    this.setMood(m.down ? 'blink' : this.startled > 0 ? 'startled' : this.cast > 0.1 || this.hit > 0.1 ? 'fierce' : t % 3.7 < 0.13 ? 'blink' : 'calm');
   }
 }

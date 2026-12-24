@@ -19,7 +19,7 @@ export const volcano: LevelDef = {
     { kind: 'lava', x1: 20, z1: -62, x2: 20, z2: -88, w: 10 },
   ],
   parts: [
-    { kind: 'sign', x: 0, z: 1, r: 7, text: 'Only Fire can wade through lava. Everyone else needs a way over it.' },
+    { kind: 'sign', x: -2.4, z: 1, r: 8.5, text: 'Only Fire can wade through lava. Everyone else needs a way over it.' },
     { kind: 'camp', x: 7, z: -38 },
     { kind: 'block', what: 'flames', x: -17.5, z: -33, w: 8, turn: ACROSS },
     { kind: 'sign', x: -10, z: -32, r: 4, text: 'Water puts flames out. Fire can simply walk through.' },
@@ -40,7 +40,7 @@ export const volcano: LevelDef = {
     { kind: 'camp', x: 9, z: -106 },
     { kind: 'crystal', id: 'hearts', element: 'fire', x: -9, z: -112, hold: 16 }, { kind: 'crystal', id: 'hearts', element: 'water', x: 9, z: -112, hold: 16 },
     { kind: 'plate', id: 'la', x: -5, z: -119 }, { kind: 'plate', id: 'lb', x: 5, z: -119 },
-    { kind: 'sign', x: 0, z: -109, r: 5, text: 'Wake both hearts, then stand on both plates before they fade.' },
+    { kind: 'sign', x: 2.4, z: -109, r: 6.5, text: 'Wake both hearts, then stand on both plates before they fade.' },
     { kind: 'door', x: 0, z: -131, w: 9, needs: ['crater', 'hearts', 'la', 'lb'] },
     { kind: 'camp', x: -9, z: -105 },
   ],

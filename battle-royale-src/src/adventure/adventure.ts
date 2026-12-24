@@ -91,6 +91,7 @@ export class Adventure implements Den {
   hero(i: HeroId): Hero { return this.o.heroes[i]; }
 
   // ---------- What monsters ask ----------
+  edge(x: number, z: number): number { return this.o.land.edge(x, z); }
   height(x: number, z: number): number { return this.o.land.height(x, z); }
   open(x: number, z: number, r: number): boolean { return this.o.land.edge(x, z) < -r * 0.7 && !this.o.land.riverAt(x, z) && this.parts.open(x, z, r); }
   prey(): readonly Hero[] { return this.o.heroes.filter((h) => h.vitals.up); }
@@ -125,7 +126,7 @@ export class Adventure implements Den {
     if (!this.live || !this.clock.take(id)) return;
     this.note(['r', id, at, together ? 1 : 0, pair[0], pair[1]]);
     const { radius } = REACTIONS[id];
-    for (const m of [...this.monsters.list]) if (m === on || gap(m.position, at) - m.radius < (m.shield === id ? SHIELD_REACH : radius)) m.react(id, at);
+    for (const m of [...this.monsters.list]) if (m === on || gap(m.position, at) - m.radius < (m.shield === id ? SHIELD_REACH : radius)) m.react(id, at, this.o.boons.bond);
     this.parts.react(id, at);
     this.show(id, at, together, pair);
   }

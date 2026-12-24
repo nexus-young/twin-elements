@@ -66,6 +66,7 @@ export class Lobby {
   private show(): void {
     const s = this.session, here = !!s.mate, name = HERO_NAMES[s.hero];
     if (s.going) return this.began();
+    if (!$('#levels').hidden || !$('#results').hidden) return;
     $('#front').hidden = !!s.code; $('#lobby').hidden = !s.code;
     if (!s.code) return;
     $('#code').textContent = s.code; $<HTMLInputElement>('#url').value = `${location.origin}${location.pathname}#join-${s.code}`;

@@ -86,6 +86,7 @@ export class Keyboard {
     out.look = +held('lookRight') - +held('lookLeft');
     out.jumpPressed = fresh('jump');
     out.jumpHeld = held('jump');
+    out.attack = held('attack');
     const result = this.element[i].step(held('element'), dt);
     out.switchElement = result === 'tap';
     out.burst = result === 'hold';

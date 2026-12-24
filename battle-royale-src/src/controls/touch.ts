@@ -12,14 +12,14 @@ export class Touch {
   readonly burst = new TapHold();
   private stick: { id: number; x: number; y: number } | null = null;
   private swipes = new Map<number, { x: number; y: number }>();
-  private held = new Map<string, Set<number>>([['jump', new Set()], ['burst', new Set()]]);
+  private held = new Map<string, Set<number>>([['jump', new Set()], ['burst', new Set()], ['attack', new Set()]]);
   private fresh = new Set<string>();
   private turn = { yaw: 0, pitch: 0 };
   private sprinting = false;
   private knob: HTMLElement;
   private sprintButton: HTMLElement;
 
-  constructor(private pad: HTMLElement, private stickBox: HTMLElement, buttons: Record<'jump' | 'burst' | 'switch' | 'hero' | 'sprint', HTMLElement>, surface: HTMLElement, onHero: () => void) {
+  constructor(private pad: HTMLElement, private stickBox: HTMLElement, buttons: Record<'jump' | 'attack' | 'burst' | 'switch' | 'hero' | 'sprint', HTMLElement>, surface: HTMLElement, onHero: () => void) {
     this.knob = stickBox.querySelector('.knob')!;
     this.sprintButton = buttons.sprint;
     const grab = (el: HTMLElement, e: PointerEvent) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch { /* the finger may already be up */ } };
@@ -60,6 +60,7 @@ export class Touch {
     if (this.stick) { out.x = this.stick.x; out.y = this.stick.y; }
     out.jumpPressed = this.fresh.has('jump');
     out.jumpHeld = this.held.get('jump')!.size > 0 || out.jumpPressed;
+    out.attack = this.held.get('attack')!.size > 0 || this.fresh.has('attack');
     out.switchElement = this.fresh.has('switch');
     out.burst = this.burst.step(this.held.get('burst')!.size > 0, dt) === 'hold';
     // One tap sprints until the stick is let go, which leaves the thumb free to jump and look around.

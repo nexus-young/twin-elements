@@ -98,13 +98,13 @@ export class Monster implements Target {
   }
 
   /** What a reaction does to this monster. Never starts another one by itself. */
-  react(id: ReactionId, at: Vec3): void {
+  react(id: ReactionId, at: Vec3, power = 1): void {
     if (!this.aim) return;
     const r = REACTIONS[id];
     if (r.cracks) this.crack();
     // The 2D king asked for one reaction after another. So do these bosses.
     if (this.shield === id) { this.breakShield(); return; }
-    this.take(r.damage * (r.bane?.includes(this.def.element) && !this.boss ? 3 : 1), null, r.pairs[0]![0]);
+    this.take(r.damage * power * (r.bane?.includes(this.def.element) && !this.boss ? 3 : 1), null, r.pairs[0]![0]);
     if (!this.alive) return;
     if (!this.def.heavy) this.shove(at, 5);
     if (!this.boss) this.daze(r.daze);

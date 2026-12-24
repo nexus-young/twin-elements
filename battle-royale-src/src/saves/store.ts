@@ -1,5 +1,7 @@
+import { freshProgress, readProgress, type Progress } from '../adventure/upgrades';
 import { copyBindings, DEFAULT_BINDINGS, readBindings, type Bindings } from '../controls/actions';
 import { ALL_ELEMENTS, type ElementId } from '../core/types';
+import { LEVELS } from '../levels';
 
 /** Separate from the 2D game, which saves under "twin-elements-v1". This file is the only one that touches storage. */
 export const SAVE_KEY = 'twin-elements-3d:save-v1';
@@ -9,9 +11,11 @@ export interface SaveData {
   sound: boolean;
   shrines: ElementId[];
   gems: string[];
+  /** Levels, gems to spend, upgrades and powers. */
+  progress: Progress;
 }
 
-const fresh = (): SaveData => ({ bindings: copyBindings(DEFAULT_BINDINGS), sound: true, shrines: [], gems: [] });
+const fresh = (): SaveData => ({ bindings: copyBindings(DEFAULT_BINDINGS), sound: true, shrines: [], gems: [], progress: freshProgress() });
 
 type Shelf = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -29,6 +33,7 @@ export class Store {
       data.sound = raw.sound !== false;
       if (Array.isArray(raw.shrines)) data.shrines = raw.shrines.filter((s: unknown) => ALL_ELEMENTS.includes(s as ElementId));
       if (Array.isArray(raw.gems)) data.gems = raw.gems.filter((g: unknown) => typeof g === 'string');
+      data.progress = readProgress(raw.progress, LEVELS);
     } catch { /* an unreadable save starts afresh */ }
     return data;
   }

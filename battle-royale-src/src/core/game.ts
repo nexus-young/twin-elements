@@ -1,20 +1,18 @@
-import { NeutralToneMapping, PCFShadowMap, Scene, WebGLRenderer } from 'three';
+import { type Material, Mesh, Scene } from 'three';
+import type { Adventure } from '../adventure/adventure';
+import { boonsOf } from '../adventure/upgrades';
 import { FollowCamera } from '../cameras/followCamera';
 import type { HeroParts } from '../characters/assets';
-import { Companion } from '../characters/companion';
-import { Hero } from '../characters/hero';
 import { HeroModel } from '../characters/model';
-import { Combat } from '../combat/combat';
-import { ELECTRO_REACH, ELECTRO_TIME, ElectroPact } from '../combat/electro';
 import { Effects } from '../combat/effects';
 import { either, idle, type Intent } from '../controls/intent';
 import type { Keyboard } from '../controls/keyboard';
 import type { Touch } from '../controls/touch';
 import { Gems } from '../gems/gems';
-import { Monsters } from '../monsters/monsters';
-import { Duo } from '../net/duo';
+import type { LevelDef } from '../levels/types';
 import type { Packet } from '../net/link';
 import type { SaveData } from '../saves/store';
+import { islandGround } from '../world/ground';
 import type { IslandDef } from '../world/islands/types';
 import { buildLiquids } from '../world/liquids';
 import { LooseThings } from '../world/loose';
@@ -22,222 +20,185 @@ import { STEP, type Physics } from '../world/physics';
 import { buildScenery } from '../world/scenery';
 import { buildShrines, ShrineProgress } from '../world/shrines';
 import { buildSky } from '../world/sky';
-import { EventBus } from './events';
-import type { GameSystem, HeroId, Vec3 } from './types';
+import type { EventBus } from './events';
+import { LevelScene } from './levelScene';
+import { Sim, type Mode } from './sim';
+import type { Stage } from './stage';
+import type { HeroId, Vec3 } from './types';
 
-/** Two players on one screen, one player with a follower, or one of two devices. */
-export type Mode = 'split' | 'solo' | 'duo';
-export interface GameOptions { canvas: HTMLCanvasElement; island: IslandDef; physics: Physics; parts: HeroParts; save: SaveData; events: EventBus; keyboard: Keyboard; touch: Touch | null; phone: boolean }
+export type { Mode };
+export interface GameOptions {
+  stage: Stage; physics: Physics; parts: HeroParts; save: SaveData; events: EventBus; keyboard: Keyboard; touch: Touch | null; phone: boolean;
+  mode: Mode; hero?: HeroId; host?: boolean;
+  /** Where to play: the island of the seven shrines, or a level. */
+  place: { island: IslandDef } | { level: LevelDef };
+}
 
-/** Ties the systems together: reads the controls, moves the world in even steps, then draws it. */
+/** One world with its picture: reads the controls, moves the world in even steps, then draws it. Every level gets a new one. */
 export class Game {
-  readonly heroes: [Hero, Hero];
+  readonly sim: Sim;
   readonly cameras: [FollowCamera, FollowCamera];
   readonly models: [HeroModel, HeroModel];
-  readonly shrines: ShrineProgress;
-  readonly monsters: Monsters;
-  readonly gems: Gems;
-  readonly loose: LooseThings;
-  readonly renderer: WebGLRenderer;
+  readonly shrines: ShrineProgress | null = null;
+  readonly gems: Gems | null = null;
+  readonly loose: LooseThings | null = null;
   readonly scene = new Scene();
-  /** The hero being played when there is one screen. */
-  active: HeroId = 0;
-  mode: Mode = 'solo';
-  duo: Duo | null = null;
-  /** Whether the other device can be heard. */
-  partnerHere = false;
   state: 'title' | 'play' | 'pause' = 'title';
-  time = 0;
-  /** What each hero was last asked to do, for the camera and the screen. */
-  readonly intents: [Intent | null, Intent | null] = [null, null];
-  private systems: GameSystem[];
-  private companion = new Companion();
-  private pact = new ElectroPact();
   private left = 0;
-  private paint: { update(time: number, dt: number): void }[];
-  private size = { w: 0, h: 0 };
-  private detail: number;
-  private slow = 0;
-  private temple: (k: number) => void;
+  private clock = 0;
+  private paint: { update(time: number, dt: number): void }[] = [];
+  private level: LevelScene | null = null;
+  private temple: ((k: number) => void) | null = null;
   private templeGlow = 0;
+  private scope: { events: EventBus; end(): void };
+  /** A short stop when something big lands, so that it is felt. */
+  private hush = 0;
 
   constructor(private o: GameOptions) {
-    const { island, physics, events, save, parts } = o;
-    this.detail = Math.min(devicePixelRatio || 1, o.phone ? 1.75 : 2);
-    this.renderer = new WebGLRenderer({ canvas: o.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.toneMapping = NeutralToneMapping;
-    this.renderer.toneMappingExposure = 0.98;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = PCFShadowMap;
-    this.renderer.shadowMap.autoUpdate = false; // both halves share one shadow pass
-    this.renderer.setScissorTest(true);
-
-    const combat = new Combat(), spots = () => this.heroes.map((h) => h.position);
-    const sky = buildSky(this.scene, island.radius + 4, o.phone ? 1536 : 2560), scenery = buildScenery(island, physics), liquids = buildLiquids(island), effects = new Effects(events);
-    this.shrines = new ShrineProgress(island.shrines.map((s) => s.element), save.shrines, events);
-    const shrines = buildShrines(island, this.shrines, combat, physics);
-    this.loose = new LooseThings(island, physics, events);
-    const hero = (i: HeroId) => new Hero(i, island.spawns[i], island, physics, combat, events);
-    this.heroes = [hero(0), hero(1)];
+    const { physics, save, parts, place, phone } = o, scope = (this.scope = o.events.scope()), { events } = scope, common = { physics, events, mode: o.mode, hero: o.hero, host: o.host };
+    if ('level' in place) {
+      const { level } = place, found = new Set(save.progress.levels[level.id]?.gems ?? []), boons = boonsOf(save.progress);
+      this.sim = new Sim({ ...common, level, boons, found });
+      const a = this.sim.adventure!, land = this.sim.land!;
+      this.level = new LevelScene(this.scene, a, land, events, this.sim.combat, boons.crown, found, phone);
+      this.scene.add(this.level.group);
+    } else {
+      const { island } = place, sky = buildSky(this.scene, island.radius + 4, phone ? 1536 : 2560), scenery = buildScenery(island, physics), liquids = buildLiquids(island);
+      this.shrines = new ShrineProgress(island.shrines.map((s) => s.element), save.shrines, events);
+      this.loose = new LooseThings(island, physics, events);
+      this.sim = new Sim({ ...common, ground: islandGround(island), spawns: island.spawns, loose: this.loose, shrines: this.shrines });
+      const shrines = buildShrines(island, this.shrines, this.sim.combat, physics);
+      this.gems = new Gems(island.gems, new Set(save.gems), events, () => this.heroes.map((h) => h.position));
+      this.sim.systems.push(this.gems);
+      this.temple = scenery.setTempleLight;
+      this.scene.add(scenery.group, liquids.group, shrines.group, this.loose.group);
+      this.paint.push(sky, scenery, liquids, shrines);
+    }
+    const effects = new Effects(events), camera = (i: HeroId) => { const c = new FollowCamera(physics, this.heroes[i].position); c.yaw = 'level' in place ? place.level.start.yaw : 0; return c; };
     this.models = [new HeroModel(0, parts, this.heroes[0].element), new HeroModel(1, parts, this.heroes[1].element)];
-    this.cameras = [new FollowCamera(physics, island.spawns[0]), new FollowCamera(physics, island.spawns[1])];
-    this.monsters = new Monsters(combat, events, spots);
-    island.monsters.forEach((m) => this.monsters.spawn(m.def, m.at));
-    this.gems = new Gems(island.gems, new Set(save.gems), events, spots);
-    this.systems = [this.monsters, this.gems];
-    this.temple = scenery.setTempleLight;
-    this.scene.add(scenery.group, liquids.group, shrines.group, this.loose.group, effects.group, this.models[0].root, this.models[1].root);
-    this.paint = [sky, scenery, liquids, shrines, { update: (_t, dt) => effects.update(dt) }];
+    this.cameras = [camera(0), camera(1)];
+    this.scene.add(effects.group, this.models[0].root, this.models[1].root);
+    this.paint.push({ update: (_t, dt) => effects.update(dt) });
+
     events.on('switch', ({ hero: i, element }) => this.models[i].setForm(element));
-    events.on('burst', ({ hero: i }) => this.models[i].playBurst());
+    events.on('burst', ({ hero: i }) => { this.models[i].playBurst(); this.shake(i, 0.12); });
     events.on('fell', ({ hero: i }) => this.models[i].playStartled());
+    events.on('attack', ({ hero: i, big }) => { this.models[i].playAttack(big); });
+    events.on('hurt', ({ hero: i, damage }) => { this.models[i].playStartled(0.4); this.shake(i, Math.min(0.4, 0.1 + damage / 90)); });
+    events.on('reaction', ({ at, id }) => { this.quake(at, id === 'Overloaded' ? 0.35 : 0.16); });
+    events.on('bossShield', ({ needs, at }) => { this.quake(at, 0.45); if (!needs) this.hush = 0.09; });
+    events.on('monsterDefeated', ({ boss, at }) => { if (boss) { this.quake(at, 0.7); this.hush = 0.35; } });
+    events.on('danger', ({ danger: d }) => { if ((d.kind === 'circle' && d.size > 4) || d.kind === 'ring') this.thuds.push({ left: d.warn, at: { ...d.at } }); });
     physics.world.step(); // lets the first queries see the scenery
   }
+  private thuds: { left: number; at: Vec3 }[] = [];
+
+  get heroes() { return this.sim.heroes; }
+  get active(): HeroId { return this.sim.active; }
+  get mode(): Mode { return this.sim.mode; }
+  get duo() { return this.sim.duo; }
+  get intents() { return this.sim.intents; }
+  get adventure(): Adventure | null { return this.sim.adventure; }
+  get time(): number { return this.clock; }
+  set time(t: number) { this.clock = t; }
+  get partnerHere(): boolean { return this.sim.partnerHere; }
+  set partnerHere(on: boolean) { this.sim.partnerHere = on; }
+
+  private shake(i: HeroId, k: number): void { if (this.mode === 'split' || i === this.active) this.cameras[i].shake(k); }
+  private quake(at: Vec3, k: number): void { this.heroes.forEach((h, i) => { const far = Math.hypot(h.position.x - at.x, h.position.z - at.z); this.shake(i as HeroId, k * Math.max(0, 1 - far / 26)); }); }
 
   swapHero(): void {
     const from = this.cameras[this.active];
-    this.active = this.active ? 0 : 1;
+    this.sim.active = this.active ? 0 : 1;
     this.cameras[this.active].yaw = from.yaw;
     this.cameras[this.active].pitch = from.pitch;
   }
 
   /** One even step of the world. */
   step(): void {
-    const dt = STEP, keys = this.o.keyboard.read(dt);
-    let ask: [Intent, Intent] = keys;
+    const keys = this.o.keyboard.read(STEP), me = this.active, ask: [Intent, Intent] = [keys[0], keys[1]];
     if (this.mode !== 'split') {
       // With one hero to play, either player's keys and the touch controls all move them.
-      const me = this.active, both = either(keys[0], keys[1]), mine = this.o.touch ? either(this.o.touch.read(dt), both) : both;
-      const theirs = this.mode === 'solo' ? this.companion.step(this.heroes[me ? 0 : 1], this.heroes[me], dt) : idle();
-      ask = me ? [theirs, mine] : [mine, theirs];
+      const both = either(keys[0], keys[1]);
+      ask[me] = this.o.touch ? either(this.o.touch.read(STEP), both) : both;
+      ask[me ? 0 : 1] = idle();
     }
-    this.loose.beforeStep();
-    this.heroes.forEach((h, i) => {
-      const other = this.mode !== 'split' && i !== this.active, form = h.element;
-      this.intents[i] = ask[i]!;
-      if (other && this.duo) { this.duo.step(dt, this.partnerHere); return; }
-      const cooled = h.cooldown === 0;
-      h.step(ask[i]!, other ? 0 : this.cameras[i]!.yaw, dt);
-      if (ask[i]!.burst && cooled) this.duo?.burst();
-      if (ask[i]!.switchElement && this.pact.tap(h.id, this.time, form)) {
-        this.duo?.doubleTap();
-        if (this.mode === 'solo') this.pact.note(h.id ? 0 : 1, this.time); // the follower joins in
-      }
-    });
-    this.makeElectro();
-    for (const s of this.systems) s.step(dt);
-    this.o.physics.world.step();
-    this.time += dt;
+    this.sim.step(ask, [this.cameras[0].yaw, this.cameras[1].yaw]);
+    this.clock += STEP;
+    for (let i = this.thuds.length - 1; i >= 0; i--) { const t = this.thuds[i]!; if ((t.left -= STEP) <= 0) { this.quake(t.at, 0.3); this.thuds.splice(i, 1); } }
   }
 
-  private makeElectro(): void {
-    if (!this.pact.agreed(this.time)) return;
-    const [a, b] = this.heroes.map((h) => h.position) as [Vec3, Vec3];
-    this.pact.clear();
-    if (Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z) > ELECTRO_REACH) { this.o.events.emit('tooFar', {}); return; }
-    this.duo?.pact();
-    this.charge();
-  }
-
-  /** Gives Electro to the heroes this device moves. The partner's device does the same with theirs. */
-  private charge(): void {
-    this.heroes.forEach((h, i) => {
-      if (this.duo && i !== this.active) return;
-      const back = this.pact.from[i]!;
-      if (back !== 'electro') h.setElement(back);
-      h.become('electro');
-    });
-    this.o.events.emit('electro', {});
-  }
-
-  /** Two devices, one hero each. */
-  beginDuo(hero: HeroId, host: boolean): void {
-    this.mode = 'duo'; this.active = hero;
-    this.duo = new Duo(this.heroes[hero], this.heroes[hero ? 0 : 1], this.loose, this.shrines, host);
-    this.begin();
-  }
-
-  /** News from the other device. */
-  hear(id: string, m: Packet): void {
-    if (!this.duo) return;
-    const news = this.duo.hear(id, m), other = this.heroes[this.active ? 0 : 1];
-    for (let i = 0; i < news.bursts; i++) other.burst();
-    if (news.doubleTapped) this.pact.note(other.id, this.time);
-    // Whichever device sees both taps first decides for both, so that they always agree.
-    if (news.electro && this.heroes[this.active].charged < ELECTRO_TIME - 3) { this.pact.clear(); this.charge(); }
-  }
+  hear(id: string, m: Packet): void { this.sim.hear(id, m); }
 
   /** Moves the world on by the time that has passed, then draws. */
   frame(passed: number): void {
     const dt = Math.min(0.1, passed);
     let blend = 1;
     if (this.state === 'play') {
-      this.left += dt;
+      if (this.hush > 0 && this.mode !== 'duo') { this.hush -= dt; this.left += dt * 0.15; } else this.left += dt;
       while (this.left >= STEP) { this.left -= STEP; this.step(); }
       blend = this.left / STEP;
-    } else if (this.state === 'title') { this.time += dt; }
+    } else if (this.state === 'title') { this.clock += dt; }
     this.draw(this.state === 'pause' ? 0 : dt, blend);
-    if (this.state === 'play') this.adapt(passed);
+    if (this.state === 'play') this.o.stage.adapt(passed);
   }
 
   draw(dt: number, blend = 1): void {
-    const views = this.mode === 'split' && this.state !== 'title' ? ([0, 1] as const) : ([this.active] as const);
+    const { stage } = this.o, title = this.state === 'title', views = this.mode === 'split' && !title ? ([0, 1] as const) : ([this.active] as const);
     const turn = this.o.touch?.takeTurn();
     if (turn && this.state === 'play') this.cameras[this.active].look(turn.yaw, turn.pitch);
     const spots: Vec3[] = this.heroes.map((h, i) => {
       const p = h.position, b = h.before, m = this.models[i]!;
       const at = { x: b.x + (p.x - b.x) * blend, y: b.y + (p.y - b.y) * blend, z: b.z + (p.z - b.z) * blend };
       m.root.position.set(at.x, at.y, at.z);
-      m.root.rotation.y = this.state === 'title' ? 0 : h.facing;
+      m.root.rotation.y = title ? 0 : h.facing;
       if (m.form !== h.element) m.setForm(h.element);
-      m.update(dt, { speed: h.speed, grounded: h.grounded || this.state === 'title', rise: h.velocity.y, gliding: h.gliding, turn: h.turn });
+      m.update(dt, { speed: h.speed, grounded: h.grounded || title, rise: h.velocity.y, gliding: h.gliding, turn: h.turn, down: !h.vitals.up, blink: h.vitals.safe > 0 && h.vitals.up && !!this.adventure });
       return at;
     });
-    this.loose.draw(blend);
-    for (const p of this.paint) p.update(this.time, dt);
-    this.templeGlow += (this.shrines.count / this.shrines.all.length - this.templeGlow) * Math.min(1, dt * 2);
-    this.temple(this.templeGlow);
+    this.loose?.draw(blend);
+    for (const p of this.paint) p.update(this.clock, dt);
+    this.level?.update(this.clock, dt, spots, views);
+    if (this.shrines) { this.templeGlow += (this.shrines.count / this.shrines.all.length - this.templeGlow) * Math.min(1, dt * 2); this.temple?.(this.templeGlow); }
 
-    this.fit();
-    const { w, h } = this.size;
-    this.renderer.shadowMap.needsUpdate = true;
+    stage.fit();
+    const { w, h } = stage.size, { renderer } = stage;
+    renderer.shadowMap.needsUpdate = true;
     views.forEach((i, n) => {
       const cam = this.cameras[i], wide = views.length === 2 ? Math.floor(w / 2) : w, x = n * (w - wide), intent = this.intents[i];
       cam.frame(wide, h);
-      if (this.state === 'title') this.titleView(cam);
+      if (title) this.titleView(cam);
       else if (dt > 0) {
         if (intent?.look) cam.look(-intent.look * 2.3 * dt, 0);
-        cam.update(spots[i]!, intent?.x ?? 0, this.heroes[i].speed > 1, dt);
+        cam.update(spots[i]!, intent?.x ?? 0, this.heroes[i].speed > 1, dt, this.fightView(spots[i]!));
       }
-      this.renderer.setViewport(x, 0, wide, h);
-      this.renderer.setScissor(x, 0, wide, h);
-      this.renderer.render(this.scene, cam.camera);
+      renderer.setViewport(x, 0, wide, h);
+      renderer.setScissor(x, 0, wide, h);
+      renderer.render(this.scene, cam.camera);
     });
+  }
+
+  /** While a boss is near, the camera turns to keep it in view and stands a little further back. */
+  private fightView(hero: Vec3): { yaw: number; back: number } | null {
+    const boss = this.adventure?.monsters.list.find((m) => m.boss && m.alive);
+    if (!boss) return null;
+    const dx = hero.x - boss.position.x, dz = hero.z - boss.position.z;
+    return Math.hypot(dx, dz) > 26 ? null : { yaw: Math.atan2(dx, dz), back: 3.2 };
   }
 
   /** A slow look at both heroes behind the title. */
   private titleView(cam: FollowCamera): void {
-    const a = Math.sin(this.time * 0.12) * 0.2, wide = cam.camera.aspect > 1.1, far = wide ? 7 : 7.4;
+    const a = Math.sin(this.clock * 0.12) * 0.2, wide = cam.camera.aspect > 1.1, far = wide ? 7 : 7.4;
     cam.camera.position.set(Math.sin(a) * far, 2.2, 6 + Math.cos(a) * far);
     cam.camera.lookAt(0, wide ? -0.7 : -1.1, 6); // the heroes stand above the panel
   }
 
   begin(): void { this.state = 'play'; this.left = 0; }
 
-  private fit(): void {
-    const c = this.o.canvas, w = c.clientWidth, h = c.clientHeight;
-    if ((w === this.size.w && h === this.size.h) || !w || !h) return;
-    this.size = { w, h };
-    this.renderer.setPixelRatio(this.detail);
-    this.renderer.setSize(w, h, false);
-  }
-
-  /** Lowers the sharpness a little when frames keep coming late. */
-  private adapt(passed: number): void {
-    this.slow = this.slow * 0.97 + (passed > 1 / 42 ? 0.03 : 0);
-    if (this.slow < 0.6 || this.detail <= 0.8) return;
-    this.slow = 0;
-    this.detail = Math.max(0.8, this.detail * 0.82);
-    this.size = { w: 0, h: 0 };
+  /** Lets go of everything, to make room for the next level. */
+  dispose(): void {
+    this.scope.end();
+    this.scene.traverse((o) => { if (!(o instanceof Mesh)) return; const all: Material[] = Array.isArray(o.material) ? o.material : [o.material]; all.forEach((m) => m.dispose()); if (!o.userData.keep) o.geometry.dispose(); });
+    this.o.physics.world.free();
   }
 }

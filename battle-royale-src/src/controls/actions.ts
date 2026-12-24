@@ -1,9 +1,9 @@
 import type { HeroId } from '../core/types';
 
-export const ACTIONS = ['forward', 'back', 'left', 'right', 'jump', 'element', 'lookLeft', 'lookRight'] as const;
+export const ACTIONS = ['forward', 'back', 'left', 'right', 'jump', 'attack', 'element', 'lookLeft', 'lookRight'] as const;
 export type Action = (typeof ACTIONS)[number];
 export const ACTION_NAMES: Record<Action, string> = {
-  forward: 'Forward: keep holding to sprint', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump',
+  forward: 'Forward: keep holding to sprint', back: 'Back', left: 'Left', right: 'Right', jump: 'Jump', attack: 'Attack: hold to keep attacking',
   element: 'Element: tap to switch, hold to burst', lookLeft: 'Turn camera left', lookRight: 'Turn camera right',
 };
 
@@ -12,8 +12,8 @@ export type HeroBindings = Record<Action, string[]>;
 export type Bindings = [HeroBindings, HeroBindings];
 
 export const DEFAULT_BINDINGS: Bindings = [
-  { forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'], jump: ['KeyQ'], element: ['KeyE'], lookLeft: ['KeyZ'], lookRight: ['KeyX'] },
-  { forward: ['ArrowUp'], back: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['PrintScreen', 'ShiftRight'], element: ['Slash'], lookLeft: ['Comma'], lookRight: ['Period'] },
+  { forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'], jump: ['KeyQ'], attack: ['KeyF'], element: ['KeyE'], lookLeft: ['KeyZ'], lookRight: ['KeyX'] },
+  { forward: ['ArrowUp'], back: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], jump: ['PrintScreen', 'ShiftRight'], attack: ['Semicolon', 'Quote'], element: ['Slash'], lookLeft: ['Comma'], lookRight: ['Period'] },
 ];
 
 /** These always do the same thing, so they can't be bound. */
@@ -21,16 +21,25 @@ export const RESERVED = new Set(['Escape', 'Tab', 'Enter', 'MetaLeft', 'MetaRigh
 
 export const copyBindings = (b: Bindings): Bindings => structuredClone(b);
 
+const SPARE = ['KeyF', 'KeyR', 'KeyC', 'KeyV', 'Semicolon', 'Quote', 'KeyL', 'KeyK', 'KeyJ', 'KeyG', 'KeyH', 'KeyT', 'KeyB', 'KeyN', 'KeyM', 'KeyP', 'KeyO', 'KeyI', 'KeyU', 'KeyY', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyZ', 'KeyX', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'];
+
 /** Fills gaps in saved bindings and drops anything unreadable. */
 export function readBindings(raw: unknown): Bindings {
   const out = copyBindings(DEFAULT_BINDINGS);
   if (!Array.isArray(raw)) return out;
+  const missing: [HeroId, Action][] = [];
   out.forEach((hero, i) => {
     for (const action of ACTIONS) {
       const codes: unknown = raw[i]?.[action];
       if (Array.isArray(codes) && codes.length && codes.every((c) => typeof c === 'string' && c && !RESERVED.has(c))) hero[action] = codes.slice(0, 2);
+      else missing.push([i as HeroId, action]);
     }
   });
+  // An action from after this save was made gets its usual key, or the first free one if that is taken.
+  for (const [i, action] of missing) {
+    const used = new Set(out.flatMap((h, j) => ACTIONS.flatMap((a) => (j === i && a === action ? [] : h[a])))), free = out[i][action].filter((c) => !used.has(c));
+    out[i][action] = free.length ? free : [SPARE.find((c) => !used.has(c))!];
+  }
   return out;
 }
 
