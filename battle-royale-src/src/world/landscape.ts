@@ -19,7 +19,7 @@ const TAU = Math.PI * 2;
 const speck = (x: number, z: number): number => { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); };
 const fade = (low: string, high: string, y0 = -1, y1 = 1): Paint => { const a = new Color(low), b = new Color(high); return (_x, y, _z, out) => { out.lerpColors(a, b, smooth(y0, y1, y)); }; };
 
-export interface Landscape { group: Group; update(time: number, dt: number, eye: Vec3, open: boolean): void }
+export interface Landscape { group: Group; update(time: number, dt: number, eye: Vec3, open: boolean, watched: readonly Vec3[]): void }
 
 /** Everything of a level that never changes: the ground, rivers, woods and ruins, all made from its data and theme. */
 export function buildLandscape(level: LevelDef, land: Land, phone: boolean): Landscape {
@@ -83,7 +83,7 @@ export function buildLandscape(level: LevelDef, land: Land, phone: boolean): Lan
   }
 
   // ---------- Shapes ----------
-  const ball = new IcosahedronGeometry(1, 2), small = new IcosahedronGeometry(1, 1), trunk = new CylinderGeometry(0.7, 1, 1, 8, 1), cone = new ConeGeometry(1, 1, 9, 2), column = new CylinderGeometry(0.86, 1, 1, 14, 2), gem = new OctahedronGeometry(1, 0), disc = new CylinderGeometry(1, 1, 1, 18, 1);
+  const ball = new IcosahedronGeometry(1, 2), small = new IcosahedronGeometry(1, 1), berryShape = new OctahedronGeometry(1, phone ? 0 : 1), trunk = new CylinderGeometry(0.7, 1, 1, phone ? 6 : 8, 1), cone = new ConeGeometry(1, 1, phone ? 8 : 9, phone ? 1 : 2), column = new CylinderGeometry(0.86, 1, 1, 14, 2), gem = new OctahedronGeometry(1, 0), disc = new CylinderGeometry(1, 1, 1, 18, 1);
   for (const g of [ball, small]) smoothen(g);
   const stones = [1, 2.4, 4.1].map((s) => stone(s)), slab = new RoundedBoxGeometry(1, 1, 1, 2, 0.12), hat = new LatheGeometry([[0, 0.62], [0.5, 0.52], [0.88, 0.26], [1, 0], [0.9, -0.1], [0.4, -0.02], [0, 0]].map(([a, b]) => new Vector2(a, b)), 14);
   const [dark, light] = look.stone, rockPaint = fade(dark, light, -0.7, 0.8);
@@ -104,12 +104,12 @@ export function buildLandscape(level: LevelDef, land: Land, phone: boolean): Lan
     const y = h(x, z), t = at(x, z);
     t.solid.add(trunk, '#fff3dc', { at: [x, y + 0.5 * s, z], size: [0.24 * s, 1.1 * s, 0.24 * s] });
     (lit ? t.glow : t.solid).add(hat, fade('#fff1e0', cap, -0.1, 0.1), { at: [x, y + s, z], size: s });
-    for (let i = 0; i < 5; i++) { const a = i * 1.26, r = i ? 0.58 : 0; t.solid.add(small, '#fffaf0', { at: [x + Math.cos(a) * r * s, y + (1 + (i ? 0.44 : 0.6)) * s, z + Math.sin(a) * r * s], size: [0.12 * s, 0.06 * s, 0.12 * s] }); }
+    for (let i = 0; i < 5; i++) { const a = i * 1.26, r = i ? 0.58 : 0; t.solid.add(berryShape, '#fffaf0', { at: [x + Math.cos(a) * r * s, y + (1 + (i ? 0.44 : 0.6)) * s, z + Math.sin(a) * r * s], size: [0.12 * s, 0.06 * s, 0.12 * s] }); }
   };
   const bush = (x: number, z: number, s: number, low: string, high: string, berry?: string) => {
     const y = h(x, z), b = at(x, z).solid;
     for (const [a, d, r] of [[0, 0, 0.62], [0.5, 0.15, 0.46], [-0.46, 0.2, 0.48]] as const) b.add(small, fade(low, high, -0.8, 0.8), { at: [x + a * s, y + r * 0.5 * s, z + d * s], size: [r * s, r * 0.85 * s, r * s] });
-    if (berry) for (let i = 0; i < 4; i++) { const a = i * 1.6; b.add(small, berry, { at: [x + Math.cos(a) * 0.45 * s, y + (0.45 + 0.15 * Math.sin(i * 2)) * s, z + 0.2 * s + Math.sin(a) * 0.4 * s], size: 0.085 * s }); }
+    if (berry) for (let i = 0; i < 4; i++) { const a = i * 1.6; b.add(berryShape, berry, { at: [x + Math.cos(a) * 0.45 * s, y + (0.45 + 0.15 * Math.sin(i * 2)) * s, z + 0.2 * s + Math.sin(a) * 0.4 * s], size: 0.085 * s }); }
   };
   const pillar = (x: number, z: number, tall: number, r: number, broken: boolean) => {
     const y = h(x, z), b = at(x, z).solid, p = fade(dark, light, -0.6, 0.6);
@@ -136,8 +136,8 @@ export function buildLandscape(level: LevelDef, land: Land, phone: boolean): Lan
   const free = (x: number, z: number, r: number) => partsAt.every(([a, b]) => Math.hypot(a - x, b - z) > r) && Math.hypot(x - level.exit.x, z - level.exit.z) > 4;
   const woods: [number, number][] = [], greens = [['#2f9e44', '#8fe05a'], ['#2a8f5a', '#7fe08a'], ['#3aa648', '#b4e65a'], ['#e5779c', '#ffd2e0']] as const;
   for (let i = 0; i < area * 0.35; i++) {
-    const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0), e = land.edge(x, z), gap = theme === 'forest' ? 2.7 : 3.4;
-    if (e < 2 || e > 13 || land.riverAt(x, z) || woods.some(([a, b]) => Math.abs(a - x) < gap && Math.hypot(a - x, b - z) < gap)) continue;
+    const x = x0 + rnd() * (x1 - x0), z = z0 + rnd() * (z1 - z0), e = land.edge(x, z), gap = (theme === 'forest' ? 2.7 : 3.4) * (phone ? 1.25 : 1);
+    if (e < 2 || e > (phone ? 8.5 : 12) || land.riverAt(x, z) || woods.some(([a, b]) => Math.abs(a - x) < gap && Math.hypot(a - x, b - z) < gap)) continue;
     // Behind the start and south of each clearing the cameras look over the trees, so those stay low.
     woods.push([x, z]);
     const s = (0.85 + rnd() * 0.65) * (e < 4 ? 0.85 : 1.12), k = woods.length;
@@ -213,7 +213,7 @@ export function buildLandscape(level: LevelDef, land: Land, phone: boolean): Lan
   if (theme === 'volcano') { far.add(new CylinderGeometry(0.16, 1, 1, 24, 8, true), (_x, y, _z, out) => { out.set('#3c2633').lerp(o.set('#ff7a2a'), smooth(0.28, 0.5, y)); }, { at: [dx, 22, dz + 4], size: [58, 60, 58] }); }
   else if (theme === 'temple') { for (const [q, w, t] of [[0, 9, 34], [-14, 6, 24], [14, 6, 24], [-26, 5, 16], [26, 5, 16]] as const) { far.add(column, fade('#8a9cc8', '#f3f0ff', -0.5, 0.5), { at: [dx + q, t / 2, dz + 12], size: [w * 0.62, t, w * 0.62] }); far.add(cone, fade('#5a7bd0', '#bfe4ff', -0.5, 0.5), { at: [dx + q, t + w * 0.75, dz + 12], size: [w * 0.85, w * 1.7, w * 0.85] }); } }
   else { far.add(trunk, fade('#6d4a34', '#a77a55', -0.5, 0.5), { at: [dx, 14, dz + 10], size: [7, 38, 7] }); for (const [a, b, d, r] of [[0, 42, 0, 19], [-15, 33, 4, 13], [15, 34, 2, 14], [5, 31, 10, 11]] as const) far.add(ball, fade('#2c8a55', '#93dc7c', -0.9, 0.9), { at: [dx + a, b, dz + 10 + d], size: [r, r * 0.8, r] }); }
-  group.add(far.mesh(clay(0.25, { fog: true }), false));
+  const landmark = far.mesh(clay(0.25, { fog: true }), false); group.add(landmark);
 
   const solid = clay(0.14, { roughness: 0.82 }), glow = clay(0.75, { roughness: 0.3, flatShading: false });
   for (const t of tiles.values()) for (const [b, m, s] of [[t.solid, solid, true], [t.glow, glow, false]] as const) { const q = b.mesh(m, s); if (q.geometry.getAttribute('position').count) group.add(q); }
@@ -262,9 +262,12 @@ export function buildLandscape(level: LevelDef, land: Land, phone: boolean): Lan
   const air = new Points(cloud, drift); air.frustumCulled = false; group.add(air);
 
   let shine = 0;
+  // What is far away behind the hills and in the haze is left out, sooner on phones.
+  const distant = group.children.filter((q): q is Mesh => q instanceof Mesh && q.receiveShadow && q !== landmark).map((mesh) => { mesh.geometry.computeBoundingSphere(); const s = (mesh instanceof InstancedMesh ? mesh.boundingSphere : mesh.geometry.boundingSphere)!; return { mesh, x: s.center.x, z: s.center.z, r: s.radius, near: mesh instanceof InstancedMesh ? (phone ? 34 : 60) : mesh.material === ground ? 400 : phone ? 78 : 110 }; });
   return {
     group,
-    update(time, dt, eye, open) {
+    update(time, dt, eye, open, watched) {
+      for (const q of distant) q.mesh.visible = watched.some((w) => Math.hypot(q.x - w.x, q.z - w.z) - q.r < q.near);
       for (const m of flows) m.uniforms.time!.value = time;
       drift.uniforms.time!.value = time; (drift.uniforms.eye!.value as Vector3).set(eye.x, eye.y, eye.z);
       shine += ((open ? 1 : 0) - shine) * Math.min(1, dt * 2);

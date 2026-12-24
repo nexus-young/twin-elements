@@ -24,11 +24,14 @@ const ready = (p) => p.waitForFunction(() => document.documentElement.dataset.re
 const steps = (p, n) => p.evaluate((k) => { for (let i = 0; i < k; i++) { game.step(); game.cameras.forEach((c, j) => { const w = game.intents[j]; if (w?.look) c.look(-w.look * 2.3 / 60, 0); c.update(game.heroes[j].position, w?.x ?? 0, game.heroes[j].speed > 1, 1 / 60); }); } }, n);
 const look = (p) => p.evaluate(() => { game.draw(1 / 60); hud.update(!document.body.classList.contains('touch'), [keyboard.element[0].progress, keyboard.element[1].progress]); });
 const heroes = (p) => p.evaluate(() => game.heroes.map((h) => ({ ...h.position, element: h.element, grounded: h.grounded, cooldown: h.cooldown })));
+/** From the title into a place: the island of the shrines, or a level. */
+const enter = async (p, place = 'island') => { await p.click(`[data-level=${place}]`); await p.waitForFunction((l) => game.state === 'play' && (game.adventure?.level.id ?? 'island') === l && document.querySelector('#loading').hidden, place, { timeout: 60000 }); };
+const play = async (p, place) => { await p.click('#play'); await enter(p, place); };
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Checks that every control is on the screen and clear of the others. */
 const apart = async (p, name, card) => {
-  const boxes = await p.evaluate((c) => ['#home', '#shrines', '#tools', c, '#stick', '#t-jump', '#t-switch', '#t-burst', '#t-hero', '#t-sprint'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, r.left, r.top, r.right, r.bottom]; }), card);
+  const boxes = await p.evaluate((c) => ['#home', '#shrines', '#goal', '#boss', '#sign', '#tools', c, '#stick', '#t-jump', '#t-attack', '#t-switch', '#t-burst', '#t-hero', '#t-sprint'].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return [q, r.left, r.top, r.right, r.bottom]; }).filter((b) => b[3] > b[1]), card);
   const { width, height } = p.viewportSize(), clash = [];
   boxes.forEach((m, i) => boxes.slice(i + 1).forEach((n) => { if (m[1] < n[3] && n[1] < m[3] && m[2] < n[4] && n[2] < m[4]) clash.push(`${m[0]} ${n[0]}`); }));
   check(`${name}: no control overlaps another`, !clash.length, clash.join(', '));
@@ -68,7 +71,7 @@ const groups = {
     await b.fill('#codein', code); await b.tap('#codego');
     check('two devices: a phone joins by code', await a.waitForSelector('#startduo:enabled', { timeout: 9000 }).then(() => true, () => false)); await a.waitForTimeout(400);
     check('two devices: the phone gets the other hero', /Water Girl/.test(await b.innerText('#say')), await b.innerText('#say')); await shot(b, 'two-guest');
-    await run(a); await run(b); await a.click('#startduo'); await b.waitForFunction(() => game.state === 'play', null, { timeout: 9000 }); await a.waitForTimeout(700);
+    await run(a); await run(b); await a.click('#startduo'); check('two devices: Player 2 waits while Player 1 chooses', /Player 1 chooses/.test(await b.waitForSelector('#levelsay:visible').then(() => b.innerText('#levelsay')))); await enter(a); await b.waitForFunction(() => game.state === 'play', null, { timeout: 9000 }); await a.waitForTimeout(700);
     check('two devices: each plays one hero', await a.evaluate(() => game.active === 0 && game.mode === 'duo') && await b.evaluate(() => game.active === 1 && document.querySelector('#t-hero').hidden));
     const a0 = await at(a, 0), b1 = await at(b, 1);
     await a.keyboard.down('w'); await b.evaluate(() => { const r = document.querySelector('#stick').getBoundingClientRect(), o = { pointerId: 7, bubbles: true, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 - 45 }; document.querySelector('#stick').dispatchEvent(new PointerEvent('pointerdown', o)); });
@@ -148,15 +151,82 @@ const groups = {
     const save = await p.evaluate(() => JSON.parse(localStorage.getItem('twin-elements-v1')));
     check('2D: a new result is saved next to the old ones', save[2]?.stars > 0 && save[2].best > 0 && save[0].stars === 3 && save[4].best === 61.5, JSON.stringify(save));
     await p.goto(SITE + 'battle-royale/?test'); await ready(p);
-    await p.click('#play'); await p.evaluate(() => game.shrines.hit('fire', 'fire', { x: 0, y: 0, z: 0 }));
+    await play(p); await p.evaluate(() => game.shrines.hit('fire', 'fire', { x: 0, y: 0, z: 0 }));
     const all = await p.evaluate(() => ({ old: localStorage.getItem('twin-elements-v1'), keys: Object.keys(localStorage).sort() }));
     check('3D progress is saved apart, and the 2D save is untouched', all.old === JSON.stringify(save) && all.keys.join() === 'twin-elements-3d:save-v1,twin-elements-v1', all.keys.join());
     await p.goto(SITE + 'battle-royale/?test'); await ready(p); check('3D progress is still there after a reload', await p.evaluate(() => game.shrines.isLit('fire')));
     check('2D: no errors', !p.errors.length, p.errors.join()); await p.context().close();
   },
+  async 'levels: forest by keyboard'() {
+    const p = await open(DESK, 'battle-royale/?test'); await ready(p); await p.click('#play');
+    check('levels: only the forest and the island are open at first', await p.evaluate(() => [...document.querySelectorAll('#cards button')].map((b) => +b.disabled).join('') === '0110'));
+    await enter(p, 'forest'); await steps(p, 20); await look(p);
+    check('levels: goal, health and the sign are shown', /slimes/.test(await p.innerText('#goaltext')) && await p.isVisible('#hero0 .health') && await p.isVisible('#hero1 .health') && await p.isVisible('#sign'));
+    // Walk to the first glade and beat its two waves with real keys only.
+    for (const k of ['w', 'ArrowUp']) await p.keyboard.down(k); await steps(p, 290); for (const k of ['w', 'ArrowUp']) await p.keyboard.up(k);
+    check('levels: monsters come up', await p.evaluate(() => game.adventure.monsters.list.length > 0));
+    await p.keyboard.down('f'); await p.keyboard.down(';'); let t = 0, hurt = false;
+    for (; t < 90 && !await p.evaluate(() => game.adventure.parts.done.has('slimes')); t++) { await steps(p, 40); hurt ||= await p.evaluate(() => game.heroes.some((h) => h.vitals.health < h.vitals.max)); if (t === 3) { await look(p); await shot(p, 'level-fight'); }
+      // Step towards whatever is left, as a player would.
+      await p.evaluate(() => game.heroes.forEach((h, i) => { const m = game.adventure.monsters.list.find((q) => q.alive); if (m && h.vitals.up) game.cameras[i].yaw = Math.atan2(h.position.x - m.position.x, h.position.z - m.position.z); })); const goes = await p.evaluate(() => game.heroes.map((h) => { const m = game.adventure.monsters.list.find((q) => q.alive); return !!m && Math.hypot(m.position.x - h.position.x, m.position.z - h.position.z) > 3; }));
+      for (const [i, k] of [[0, 'w'], [1, 'ArrowUp']]) if (goes[i]) { await p.keyboard.down(k); await steps(p, 20); await p.keyboard.up(k); } }
+    await p.keyboard.up('f'); await p.keyboard.up(';');
+    check('levels: two waves beaten with the attack keys', t < 90, `${t} rounds, ${hurt ? 'hurt on the way' : 'unhurt'}`);
+    await steps(p, 5); await look(p); check('levels: the next goal follows, and gems are saved', /both plates/.test(await p.innerText('#goaltext')) && await p.evaluate(() => JSON.parse(localStorage.getItem('twin-elements-3d:save-v1')).progress.purse > 0));
+    await p.keyboard.press('Escape'); await shot(p, 'level-pause'); await p.click('#restart'); await p.waitForFunction(() => game.state === 'play' && game.time < 1); check('levels: starting again puts everything back', await p.evaluate(() => game.adventure.objective === 0 && !game.adventure.parts.done.size && game.heroes.every((h) => h.vitals.health === h.vitals.max)));
+    await p.keyboard.press('Escape'); await p.click('#leavelevel'); check('levels: back to the choice of levels', await p.isVisible('#cards')); await shot(p, 'level-choice');
+    check('levels by keyboard: no errors', !p.errors.length, p.errors.join()); await p.context().close();
+  },
+  async 'levels: win, upgrade, go on'() {
+    const p = await open(DESK, 'battle-royale/?test'); await ready(p); await play(p, 'forest');
+    // The way there is played by the unit tests. Here the boss falls at once, and the heroes walk out.
+    const win = async () => { await p.evaluate(() => {
+      const a = game.adventure, { exit } = a.level; for (const e of a.level.encounters) a.parts.done.add(e.id); a.objective = a.level.objectives.length - 1;
+      game.heroes.forEach((h, i) => { h.moveTo({ x: exit.x + i, y: a.height(exit.x, exit.z), z: exit.z }); }); for (let i = 0; i < 20; i++) game.step();
+    }); await p.waitForSelector('#results:visible', { timeout: 9000 }); };
+    await win(); await p.evaluate(() => game.draw(0.1)); await shot(p, 'level-won');
+    check('levels: the result shows time, gems and the new power', /Third strike/.test(await p.innerText('#resultpower')) && /0:0\d/.test(await p.innerText('#resultlist')));
+    await p.click('#next'); await p.waitForFunction(() => game.state === 'play' && game.adventure?.level.id === 'temple'); check('levels: Next opens the Crystal Temple', true);
+    await p.evaluate(() => { store.data.progress.purse = 60; store.save(); }); await p.keyboard.press('Escape'); await p.click('#leavelevel');
+    await p.click('[data-upgrade=heart]'); check('levels: an upgrade is bought with gems', await p.innerText('#purse') === '35'); await p.reload(); await ready(p); await p.click('#play');
+    check('levels: progress, upgrades and powers are there after a reload', await p.evaluate(() => { const g = store.data.progress; return g.upgrades.heart === 1 && g.purse === 35 && g.powers[0] === 'finisher' && !document.querySelector('[data-level=temple]').disabled && document.querySelector('[data-level=volcano]').disabled && /best/.test(document.querySelector('[data-level=forest]').textContent); }));
+    await enter(p, 'temple'); check('levels: more health after the upgrade', await p.evaluate(() => game.heroes[0].vitals.max === 120)); await win(); await p.click('#next'); await p.waitForFunction(() => game.adventure?.level.id === 'volcano'); await win();
+    check('levels: after the last one there is no Next', !await p.isVisible('#next') && /Ember crown/.test(await p.innerText('#resultpower'))); await p.click('#tolevels'); check('levels: all three are done', await p.locator('#cards .done').count() === 3); await shot(p, 'level-all-done');
+    check('levels: no errors', !p.errors.length, p.errors.join()); await p.context().close();
+  },
+  async 'levels: touch'() {
+    for (const [name, o] of [['sideways', PHONE], ['upright', TALL]]) {
+      const p = await open(o, 'battle-royale/?test'); await ready(p); await play(p, 'forest');
+      const hit = await p.evaluate(async () => { const el = document.querySelector('#t-attack'), at = { pointerId: 3, bubbles: true }; game.heroes[0].moveTo({ x: 0, y: game.adventure.height(0, -24), z: -24 }); for (let i = 0; i < 90; i++) game.step(); let n = 0; events.on('attack', () => n++); el.dispatchEvent(new PointerEvent('pointerdown', at)); for (let i = 0; i < 90; i++) game.step(); el.dispatchEvent(new PointerEvent('pointerup', at)); const held = n; for (let i = 0; i < 60; i++) { game.companion; game.step(); } return held; });
+      check(`touch levels ${name}: holding the button keeps attacking`, hit >= 3, hit); await look(p); await apart(p, `touch levels ${name}`, '#hero0'); await shot(p, `level-touch-${name}`);
+      await p.evaluate(() => { for (const h of game.heroes) h.moveTo({ x: h.id, y: game.adventure.height(0, -130), z: -130 }); for (let i = 0; i < 80; i++) game.step(); }); await look(p); check(`touch levels ${name}: the boss bar is shown`, await p.isVisible('#boss')); await apart(p, `touch levels ${name}, boss`, '#hero0'); await shot(p, `level-touch-boss-${name}`);
+      check(`touch levels ${name}: no errors`, !p.errors.length, p.errors.join()); await p.context().close();
+    }
+  },
+  async 'levels: two devices'() {
+    const go = async (o, hash) => { const { defaultBrowserType: _, ...rest } = o, c = await browser.newContext(rest); await relay(c); const p = await c.newPage(); p.errors = []; p.on('pageerror', (e) => p.errors.push(e.message)); await p.goto(`${SITE}battle-royale/?test${hash}`); await ready(p); return p; };
+    const run = (p) => p.evaluate(() => { let t = performance.now(), left = 0; setInterval(() => { const now = performance.now(); left += Math.min(0.2, (now - t) / 1000); t = now; if (game.state === 'play') while (left >= 1 / 60) { left -= 1 / 60; game.step(); } else left = 0; share(); }, 50); });
+    const a = await go(DESK, ''); await a.click('#two'); const code = await a.innerText('#code'), b = await go(PHONE, `#join-${code.toLowerCase()}`);
+    await a.waitForSelector('#startduo:enabled', { timeout: 9000 }); await run(a); await run(b); await a.click('#startduo'); await enter(a, 'forest');
+    check('two devices: Player 2 follows into the level', await b.waitForFunction(() => game.adventure?.level.id === 'forest' && game.state === 'play', null, { timeout: 20000 }).then(() => true, () => false));
+    const put = (p, i, x, z) => p.evaluate(([n, x, z]) => { const h = game.heroes[n]; h.moveTo({ x, y: game.adventure.height(x, z), z }); h.vitals.safe = 999; }, [i, x, z]);
+    await put(a, 0, 0, -25); await put(b, 1, 2, -25); await a.waitForTimeout(1800);
+    const seen = (p) => p.evaluate(() => game.adventure.monsters.list.map((m) => [m.id, m.kind, Math.round(m.position.x), Math.round(m.position.z)])), [ma, mb] = await Promise.all([seen(a), seen(b)]);
+    check('two devices: both see the same monsters', ma.length > 0 && ma.length === mb.length && ma.every((m, i) => m[0] === mb[i][0] && m[1] === mb[i][1] && Math.abs(m[2] - mb[i][2]) <= 1 && Math.abs(m[3] - mb[i][3]) <= 1), JSON.stringify([ma, mb]));
+    await look(b); await shot(b, 'level-two');
+    // Only Player 2 attacks: the first wave has to fall on both screens.
+    await b.evaluate(() => { game.heroes[1].setElement('cryo'); window.duel = setInterval(() => { const m = game.adventure.monsters.list.find((q) => q.alive); if (!m) return; game.heroes[1].moveTo({ x: m.position.x, y: m.position.y, z: m.position.z + 3 }); game.adventure.attack(1); }, 120); });
+    check('two devices: what Player 2 hits counts on both', await a.waitForFunction(() => game.adventure.parts.done.has('slimes'), null, { timeout: 80000 }).then(() => true, () => false) && await b.waitForFunction(() => game.adventure.parts.done.has('slimes'), null, { timeout: 4000 }).then(() => true, () => false), await Promise.all([a, b].map((p) => p.evaluate(() => JSON.stringify([game.time.toFixed(1), game.partnerHere, game.adventure.fighting?.wave, game.adventure.monsters.list.map((m) => [m.state, m.health]), game.adventure.notes.length])))));
+    await b.evaluate(() => clearInterval(duel)); await put(a, 0, -6, -33); await put(b, 1, 6, -33);
+    check('two devices: two plates open the gate on both', await b.waitForFunction(() => game.adventure.objective === 2, null, { timeout: 6000 }).then(() => true, () => false) && await a.evaluate(() => game.adventure.objective === 2));
+    await b.reload(); await ready(b); await run(b); check('two devices: a reload comes back into the level as it is', await b.waitForFunction(() => game.adventure?.objective === 2 && game.partnerHere, null, { timeout: 20000 }).then(() => true, () => false));
+    await a.keyboard.press('Escape'); await a.click('#leavelevel'); check('two devices: leaving a level takes Player 2 along', await b.waitForFunction(() => /Player 1 chooses/.test(document.querySelector('#levelsay').textContent) && !document.querySelector('#levels').hidden, null, { timeout: 6000 }).then(() => true, () => false));
+    await a.evaluate(() => { store.data.progress.levels.forest = { done: true, best: 9, gems: [] }; }); await a.evaluate(() => enter('temple', 77)); check('two devices: and into the next one', await b.waitForFunction(() => game.adventure?.level.id === 'temple' && game.state === 'play', null, { timeout: 20000 }).then(() => true, () => false));
+    check('levels on two devices: no errors', !a.errors.length && !b.errors.length, [...a.errors, ...b.errors].join()); await a.context().close(); await b.context().close();
+  },
   async '3d: keyboard'() {
     const p = await open(DESK, 'battle-royale/?test'); await ready(p); await p.evaluate(() => { game.time = 2; game.draw(0.1); }); await shot(p, '3d-title');
-    await p.click('#play'); await steps(p, 20);
+    await play(p); await steps(p, 20);
     let a = await heroes(p);
     for (const k of ['w', 'ArrowUp']) await p.keyboard.down(k);
     await steps(p, 30); let b = await heroes(p);
@@ -192,7 +262,7 @@ const groups = {
     check('3D keyboard: no errors', !p.errors.length, p.errors.join()); await p.context().close();
   },
   async '3d: world'() {
-    const p = await open(DESK, 'battle-royale/?test'); await ready(p); await p.click('#play');
+    const p = await open(DESK, 'battle-royale/?test'); await ready(p); await play(p);
     // Every shrine can be reached on foot from the start, and wakes for its own element.
     const lit = await p.evaluate(() => {
       const out = [], me = { x: 0, y: 1, look: 0, jumpPressed: false, jumpHeld: false, switchElement: false, burst: false };
@@ -233,15 +303,16 @@ const groups = {
     // The real loop, drawing by itself, on a small window.
     const p = await open({ viewport: { width: 480, height: 270 } }, 'battle-royale/'); await ready(p);
     check('live: the clock and the pause menu work without help', await p.evaluate(async () => {
-      document.querySelector('#play').click();
-      await new Promise((ok) => setTimeout(ok, 2500));
+      document.querySelector('#play').click(); document.querySelector('[data-level=forest]').click();
+      for (let i = 0; i < 200 && document.querySelector('#hero0').hidden; i++) await new Promise((ok) => setTimeout(ok, 100));
+      await new Promise((ok) => setTimeout(ok, 1500));
       document.querySelector('#pause').click(); return document.querySelector('#menu').open && document.querySelector('#hero0 small').textContent === 'Fire';
     }));
     check('live: no errors', !p.errors.length, p.errors.join()); await p.context().close();
   },
   async '3d: touch'() {
     const p = await open(PHONE, 'battle-royale/?test'); await ready(p); await p.evaluate(() => game.draw(0.1)); await shot(p, 'touch-title');
-    await p.tap('#play'); await steps(p, 20); await look(p); await shot(p, 'touch-play');
+    await play(p); await steps(p, 20); await look(p); await shot(p, 'touch-play');
     const cdp = await p.context().newCDPSession(p), mid = async (q) => { const b = await p.locator(q).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
     const fingers = new Map(), send = (type, points = [...fingers.values()]) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points });
     const down = async (id, q) => { fingers.set(id, { ...q, id }); await send('touchStart'); }, move = async (id, q) => { fingers.set(id, { ...q, id }); await send('touchMove'); }, up = async (id) => { const gone = fingers.get(id); fingers.delete(id); await send('touchEnd', [gone]); };
@@ -266,7 +337,7 @@ const groups = {
     await apart(p, 'sideways', '#hero1');
     await p.tap('#pause'); await shot(p, 'touch-pause'); await p.tap('#resume'); check('touch: resumes', await p.waitForFunction(() => game.state === 'play', null, { timeout: 5000 }).then(() => true, () => false));
     check('3D touch: no errors', !p.errors.length, p.errors.join()); await p.context().close();
-    const t = await open(TALL, 'battle-royale/?test'); await ready(t); await t.evaluate(() => game.draw(0.1)); await shot(t, 'tall-title'); await t.tap('#play'); await steps(t, 30); await look(t); await shot(t, 'tall-play'); await apart(t, 'upright', '#hero0');
+    const t = await open(TALL, 'battle-royale/?test'); await ready(t); await t.evaluate(() => game.draw(0.1)); await shot(t, 'tall-title'); await play(t); await steps(t, 30); await look(t); await shot(t, 'tall-play'); await apart(t, 'upright', '#hero0');
     check('upright phone: no errors', !t.errors.length, t.errors.join()); await t.context().close();
   },
 };

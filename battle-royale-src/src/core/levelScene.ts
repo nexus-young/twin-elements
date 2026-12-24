@@ -46,7 +46,7 @@ export class LevelScene {
 
   update(time: number, dt: number, heroes: readonly Vec3[], watched: readonly HeroId[]): void {
     const { a } = this, [p, q] = heroes as [Vec3, Vec3], both = watched.length === 2, eye = both ? { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2, z: (p.z + q.z) / 2 } : heroes[watched[0]!]!, wide = both ? Math.min(62, Math.max(30, Math.hypot(p.x - q.x, p.z - q.z) / 2 + 22)) : 30;
-    this.sky.follow(eye.x, eye.y, eye.z - 6, wide); this.sky.update(time); this.land.update(time, dt, eye, a.exitOpen && !a.won);
+    this.sky.follow(eye.x, eye.y, eye.z - 6, wide); this.sky.update(time); this.land.update(time, dt, eye, a.exitOpen && !a.won, watched.map((i) => heroes[i]!));
     this.monsters.update(time, dt); this.dangers.update(time); this.parts.update(time, dt); this.gems.update(time, dt); this.attacks.update(time, dt);
     const goal = a.goal?.at;
     heroes.forEach((h, i) => {

@@ -26,11 +26,14 @@ export class Stage {
     this.renderer.setSize(w, h, false);
   }
 
+  /** Set when lower sharpness was not enough: shadows go too. */
+  plain = false;
   /** Lowers the sharpness a little when frames keep coming late. */
   adapt(passed: number): void {
     this.slow = this.slow * 0.97 + (passed > 1 / 42 ? 0.03 : 0);
-    if (this.slow < 0.6 || this.detail <= 0.8) return;
+    if (this.slow < 0.6) return;
     this.slow = 0;
+    if (this.detail <= 0.8) { this.plain = true; return; }
     this.detail = Math.max(0.8, this.detail * 0.82);
     this.size = { w: 0, h: 0 };
   }

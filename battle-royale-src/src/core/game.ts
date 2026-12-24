@@ -1,4 +1,4 @@
-import { type Material, Mesh, Scene } from 'three';
+import { DirectionalLight, InstancedMesh, Light, type Material, Mesh, Scene, type Texture } from 'three';
 import type { Adventure } from '../adventure/adventure';
 import { boonsOf } from '../adventure/upgrades';
 import { FollowCamera } from '../cameras/followCamera';
@@ -53,6 +53,7 @@ export class Game {
   private scope: { events: EventBus; end(): void };
   /** A short stop when something big lands, so that it is felt. */
   private hush = 0;
+  private plain = false;
 
   constructor(private o: GameOptions) {
     const { physics, save, parts, place, phone } = o, scope = (this.scope = o.events.scope()), { events } = scope, common = { physics, events, mode: o.mode, hero: o.hero, host: o.host };
@@ -163,7 +164,8 @@ export class Game {
 
     stage.fit();
     const { w, h } = stage.size, { renderer } = stage;
-    renderer.shadowMap.needsUpdate = true;
+    if (stage.plain && !this.plain) { this.plain = true; this.scene.traverse((o) => { if (o instanceof DirectionalLight) o.castShadow = false; }); }
+    renderer.shadowMap.needsUpdate = !this.plain;
     views.forEach((i, n) => {
       const cam = this.cameras[i], wide = views.length === 2 ? Math.floor(w / 2) : w, x = n * (w - wide), intent = this.intents[i];
       cam.frame(wide, h);
@@ -198,7 +200,14 @@ export class Game {
   /** Lets go of everything, to make room for the next level. */
   dispose(): void {
     this.scope.end();
-    this.scene.traverse((o) => { if (!(o instanceof Mesh)) return; const all: Material[] = Array.isArray(o.material) ? o.material : [o.material]; all.forEach((m) => m.dispose()); if (!o.userData.keep) o.geometry.dispose(); });
+    this.scene.traverse((o) => {
+      if (o instanceof Light) o.dispose();
+      const m = (o as Mesh).material as Material | Material[] | undefined;
+      // Whatever other worlds share is simply sent to the graphics card again when it is next used.
+      for (const q of Array.isArray(m) ? m : m ? [m] : []) { (q as Material & { map?: Texture | null }).map?.dispose(); q.dispose(); }
+      if (o instanceof InstancedMesh) o.dispose();
+      if (o instanceof Mesh) o.geometry.dispose();
+    });
     this.o.physics.world.free();
   }
 }

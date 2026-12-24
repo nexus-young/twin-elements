@@ -3,7 +3,7 @@
 A co-op game for two, with two ways to play:
 
 - **Challenges**: the original 2D puzzle game, 20 temple levels. On a computer you share one keyboard. On phones, one player starts a game and sends the link, and the other opens it to join.
-- **Battle Royale**: a 3D island to explore together. This is an early version: movement, cameras, elements, bursts and one island. Play alone (one hero, the other follows), on one keyboard, or on two devices joined by a link or a code. Monsters, bosses and quests are not in it yet.
+- **Battle Royale**: a 3D co-op adventure in three levels (Enchanted Forest, Crystal Temple, Volcanic Sanctuary) with monsters, element reactions, puzzles, bosses, gems and upgrades, plus a quiet island to explore. Play alone (one hero, the other follows and helps), on one keyboard, or on two devices joined by a link or a code.
 
 Play: https://nexus-young.github.io/twin-elements/
 
@@ -28,13 +28,24 @@ Needs Node 22 or newer.
 cd battle-royale-src
 npm install
 npm run dev      # play while editing
-npm test         # rules, controls, movement
+npm test         # rules, controls, movement, and test players that finish every level
 npm run build    # type check, then write ../battle-royale
 npm run e2e      # plays the built site in Chrome; add a word to run one group, e.g. npm run e2e touch
 npm run sculpt   # rebuild the heroes after changing tools/forms.ts
 ```
 
-Where things live in `src/`: `controls`, `cameras`, `characters`, `combat` (elements and bursts), `monsters`, `gems`, `world` (terrain, scenery, shrines), `saves`, `audio`, `ui`. A new island is a new data file beside `world/islands/sevenShrines.ts`. `monsters` and `gems` are tested groundwork that the first island does not use yet.
+Where things live in `src/`:
+
+- `core`: `sim.ts` is the whole game without a picture (the tests play it), `game.ts` and `levelScene.ts` draw it.
+- `levels`: each level is one data file: clearings, paths, rivers, puzzle parts, encounters, gems and goals. Add a file and list it in `levels/index.ts`.
+- `combat`: elements, attacks, dangers, and `reactions.ts` with the seven reactions. Their pairs and numbers are those of the 2D game, and `tests/reactions.test.ts` reads `desktop.html` and fails if they differ.
+- `monsters/kinds.ts`: every monster and boss as data (health, patterns, phases, shields).
+- `puzzles/parts.ts`: plates, crystals, torches, coils, doors, bridges, lifts and blocks.
+- `adventure`: one visit to a level, its goals, and `upgrades.ts` with progress and the shop.
+- `net`: two devices. Player 1's device runs the monsters and puzzles, and each device decides what hits its own hero.
+- `characters`, `cameras`, `controls`, `gems`, `world`, `saves`, `audio`, `ui`.
+
+`node e2e/pictures.mjs` takes the pictures on the level cards again after a level has changed its look. Build before and after.
 
 ## Licences
 

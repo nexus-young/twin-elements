@@ -121,7 +121,6 @@ export class Monster implements Target {
     this.health = Math.max(0, this.health - n);
     this.flash = 1;
     this.den.hurtShown(this, n, shown, kin >= 1.4);
-    if (!this.health) { this.shield = null; this.to('dead'); this.den.defeated(this); return; }
     const phases = this.def.phases;
     if (phases) {
       const next = this.phase + 1;
@@ -129,8 +128,10 @@ export class Monster implements Target {
         this.health = Math.ceil(this.max * phases[next]!.below); // no phase can be skipped
         this.phase = next; this.shield = phases[next]!.shield ?? null; this.turnAt = 0; this.leapFrom = null; this.pattern = null; this.rest = 1.2; this.to('chase');
         this.den.shieldChanged(this);
+        return;
       }
     }
+    if (!this.health) { this.shield = null; this.to('dead'); this.den.defeated(this); }
   }
 
   /** Takes over what the host says, and shows what changed. */
