@@ -56,7 +56,7 @@ const groups = {
       await p.waitForTimeout(900);
       const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       check(`home ${n}: no sideways scroll`, over <= 0, over);
-      check(`home ${n}: both games are there`, await p.locator('.card:visible .play:visible').count() === 2);
+      check(`home ${n}: both games are there`, await p.locator('nav a:visible').count() === 2);
       check(`home ${n}: no errors`, !p.errors.length, p.errors.join());
       await shot(p, `home-${n}`);
       await p.context().close();

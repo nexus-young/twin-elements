@@ -5,6 +5,9 @@
 <script>
 // Invite links and the "two devices" link were made for this address before it became the homepage, so they go on to the phone game.
 if (/^#(join-|phones$)/.test(location.hash)) location.replace('phones.html' + location.hash);
+// Challenges has a version for each kind of device. This is the same test the two games use.
+{const u=navigator.userAgent,phone=/Android|iPhone|iPad|iPod|Mobile/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)||(!/Windows|CrOS/.test(u)&&matchMedia('(pointer: coarse)').matches);
+document.documentElement.classList.toggle('phone',phone);}
 </script>
 <title>Twin Elements</title>
 <meta name="description" content="Two co-op games with Fire Boy and Water Girl: puzzle Challenges, and an early 3D Battle Royale adventure.">
@@ -13,36 +16,20 @@ if (/^#(join-|phones$)/.test(location.hash)) location.replace('phones.html' + lo
 <link rel="icon" href="icon-192.png?v=2" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png?v=2">
 <link rel="manifest" href="manifest.webmanifest?v=2">
-<meta name="theme-color" content="#5fb4ea">
+<meta name="theme-color" content="#2a292e">
+<link rel="preload" href="landing.webp" as="image" media="(min-width:700px)">
+<link rel="preload" href="landing-tall.webp" as="image" media="(max-width:699px)">
 <link rel="preload" href="home/baloo-2-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="home/home.css">
 </head>
 <body>
-<div class="clouds" aria-hidden="true"><i></i><i></i><i></i></div>
-<main>
-<header>
-<h1><span class="fire">Twin</span> <span class="water">Elements</span></h1>
-<p>Fire Boy and Water Girl, better together.</p>
-</header>
-<img class="hero left" src="home/fire.webp" width="316" height="640" alt="">
-<nav aria-label="Choose a game">
-<a class="card" id="challenges" href="desktop.html">
-<span class="pic"><img src="home/challenges.webp" width="900" height="600" alt=""></span>
-<span class="words"><b>Challenges</b><span id="how">The original puzzle game. 20 temple levels for two players on one keyboard.</span></span>
-<span class="play">Play</span>
-</a>
-<a class="card" id="battle" href="battle-royale/">
-<span class="pic"><img src="home/battle-royale.webp" width="900" height="600" alt=""></span>
-<span class="words"><b>Battle Royale</b><span>A new 3D island to explore together. Early version, with monsters and bosses still to come.</span></span>
-<span class="play">Play</span>
-</a>
-</nav>
-<img class="hero right" src="home/water.webp" width="392" height="640" alt="">
-</main>
-<script>
-// Challenges has a version for each kind of device. This is the same test the two games use.
-{const u=navigator.userAgent,phone=/Android|iPhone|iPad|iPod|Mobile/i.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)||(!/Windows|CrOS/.test(u)&&matchMedia('(pointer: coarse)').matches);
-if(phone){document.querySelector('#challenges').href='phones.html';document.querySelector('#how').textContent='The original puzzle game. 20 temple levels for two players on two phones.';}}
-</script>
+<div id="home"><main class="land">
+<header><h1>Twin Elements</h1>
+<p class="tag"><span class="pc">Two players, one keyboard, seven elements.</span><span class="ph">Two players, two phones, seven elements.</span><br>Swap, combine and escape the temple.</p>
+<nav aria-label="Choose a game"><a id="challenges" href="desktop.html">Challenges</a><a id="battle" href="battle-royale/">Battle Royale</a></nav></header>
+<div class="keys pc"><div><svg class="ic" viewBox="0 0 26 30" aria-hidden="true"><path fill="#ffb02e" d="M13 0c1 6 10 9 10 18a10 11 0 0 1-20 0c0-4 2-6 4-8 0 3 1 4 2 4 2-4 1-9 4-14z"/><path fill="#fff0a0" d="M13 14c1 4 5 5 5 9a5 5 0 0 1-10 0c0-4 4-5 5-9z"/></svg><span>Player 1, Fire Boy</span><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span><span><kbd>E</kbd> swap Fire / Earth</span></div><div><svg class="ic" viewBox="0 0 26 30" aria-hidden="true"><path fill="#6fdcff" d="M13 0c3 7 10 12 10 19a10 10 0 0 1-20 0C3 12 10 7 13 0z"/><path fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" d="M8 19a5 5 0 0 0 5 5"/></svg><span>Player 2, Water Girl</span><span><kbd>↑</kbd><kbd aria-label="←"><i class="l">↑</i></kbd><kbd>↓</kbd><kbd aria-label="→"><i class="r">↑</i></kbd> move</span><span><kbd>/</kbd> swap Water / Air</span></div></div>
+<div class="keys duo ph"><div><svg class="ic" viewBox="0 0 26 30" aria-hidden="true"><path fill="#ffb02e" d="M13 0c1 6 10 9 10 18a10 11 0 0 1-20 0c0-4 2-6 4-8 0 3 1 4 2 4 2-4 1-9 4-14z"/><path fill="#fff0a0" d="M13 14c1 4 5 5 5 9a5 5 0 0 1-10 0c0-4 4-5 5-9z"/></svg><span>Fire Boy</span><span>swaps Fire / Earth</span></div><div><svg class="ic" viewBox="0 0 26 30" aria-hidden="true"><path fill="#6fdcff" d="M13 0c3 7 10 12 10 19a10 10 0 0 1-20 0C3 12 10 7 13 0z"/><path fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" d="M8 19a5 5 0 0 0 5 5"/></svg><span>Water Girl</span><span>swaps Water / Air</span></div></div>
+</main></div>
+<script>if(document.documentElement.classList.contains('phone'))document.querySelector('#challenges').href='phones.html';</script>
 </body>
 </html>
