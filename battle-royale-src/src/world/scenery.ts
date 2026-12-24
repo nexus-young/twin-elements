@@ -208,6 +208,7 @@ export function buildScenery(island: IslandDef, physics: Physics): Scenery {
   const planted: [number, number][] = [], shades = [['#2f9e44', '#8fe05a'], ['#2a9a6a', '#8ff0b0'], ['#f08cae', '#ffd9e6'], ['#3aa648', '#b4e65a']] as const;
   for (let tries = 0; tries < 900 && planted.length < 34; tries++) {
     const x = (rnd() * 2 - 1) * 45, z = (rnd() * 2 - 1) * 45;
+    if (Math.abs(x) < 9 && z > 0 && z < 19) continue; // open ground behind the start, where the cameras first stand
     if (!clear(x, z, 1) || planted.some(([a, b]) => Math.hypot(a - x, b - z) < 4.2)) continue;
     planted.push([x, z]);
     if (planted.length % 5 === 4) rock(x, z, 0.8 + rnd() * 0.7, '#8d9a94', '#cfd8cc');
