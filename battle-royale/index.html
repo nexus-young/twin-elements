@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Twin Elements: Battle Royale</title>
+<meta name="description" content="An early version of a 3D co-op adventure with Fire Boy and Water Girl.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#7cc7ee">
+<link rel="icon" href="../icon-64.png?v=2" sizes="64x64" type="image/png" >
+<link rel="apple-touch-icon" href="../icon-180.png?v=2" >
+  <script type="module" crossorigin src="./assets/index-DKjKfn3h.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DQ-9fFkQ.css">
+</head>
+<body>
+<canvas id="view" aria-label="The island"></canvas>
+
+<div id="hud">
+  <a id="home" class="pill" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 11.500 12 4l8.500 7.500M6 10v9.500h4.500V14h3v5.500H18V10"/></svg><span>Home</span></a>
+  <ul id="shrines" hidden aria-label="Shrines"></ul>
+  <div id="tools" hidden>
+    <button id="full" class="pill round" aria-label="Full screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <button id="pause" class="pill round" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5v14M15.500 5v14"/></svg></button>
+  </div>
+  <section class="hero" id="hero0" hidden aria-label="Fire Boy"></section>
+  <section class="hero" id="hero1" hidden aria-label="Water Girl"></section>
+  <i id="divider" hidden></i>
+  <p id="toast" role="status"></p>
+</div>
+
+<div id="pad" hidden>
+  <div id="stick" aria-hidden="true"><div class="knob"></div></div>
+  <button id="t-hero" aria-label="Change hero"><canvas width="96" height="96"></canvas></button>
+  <button id="t-burst" aria-label="Hold for a burst"><svg class="charge" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="1"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.700 5.700l2.800 2.800M15.500 15.500l2.800 2.800M18.300 5.700l-2.800 2.800M8.500 15.500l-2.800 2.800"/></svg><span>Hold</span></button>
+  <button id="t-switch" aria-label="Change element"><canvas width="96" height="96"></canvas></button>
+  <button id="t-jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11.500 12 5l6.500 6.500"/></svg></button>
+</div>
+
+<div id="title">
+  <div class="sheet">
+    <h1>Battle Royale</h1>
+    <p id="intro">Explore the island together and wake its seven shrines. This is an early version: monsters, bosses and gems aren't in the game yet.</p>
+    <div id="keys"></div>
+    <div class="row"><button id="play" class="go" disabled>Loading…</button><button id="keysopen">Change keys</button></div>
+  </div>
+</div>
+
+<dialog id="menu" aria-labelledby="menutitle">
+  <h2 id="menutitle">Paused</h2>
+  <div class="stack">
+    <button id="resume" class="go">Keep playing</button>
+    <button id="controls">Change keys</button>
+    <button id="sound" aria-pressed="true">Sound on</button>
+    <button id="reset">Put the shrines back to sleep</button>
+    <a class="button" href="../">Home</a>
+  </div>
+</dialog>
+
+<dialog id="binds" aria-labelledby="bindstitle">
+  <h2 id="bindstitle">Change keys</h2>
+  <p>Choose a key, then press the one you want. If another action uses it, the two swap.</p>
+  <table><thead><tr><th scope="col">Action</th><th scope="col">Fire Boy</th><th scope="col">Water Girl</th></tr></thead><tbody></tbody></table>
+  <p class="small">PrtSc can also take a screenshot on some computers, and it can't be held to glide. Right Shift jumps too.</p>
+  <div class="row"><button id="bindsreset">Use the original keys</button><button id="bindsdone" class="go">Done</button></div>
+</dialog>
+
+</body>
+</html>

@@ -1,0 +1,136 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import type { Intent } from '../controls/intent';
+import { BURST_COOLDOWN, type Combat } from '../combat/combat';
+import { ELEMENTS } from '../combat/elements';
+import type { EventBus } from '../core/events';
+import { HERO_ELEMENTS, type ElementId, type HeroId, type Vec3 } from '../core/types';
+import type { IslandDef } from '../world/islands/types';
+import { GRAVITY, GROUPS, type Physics } from '../world/physics';
+import { liquidAt } from '../world/terrain';
+
+const HALF = 0.42, RADIUS = 0.36, SKIN = 0.02;
+/** From the middle of the capsule down to the soles. */
+export const FEET = HALF + RADIUS + SKIN;
+const COYOTE = 0.1, BUFFER = 0.12, SINK_TIME = 0.35;
+
+/** Moves one hero through the world. It has no idea how the hero looks. */
+export class Hero {
+  readonly velocity = { x: 0, y: 0, z: 0 };
+  /** The soles of the feet, now and one step ago. */
+  readonly position: Vec3;
+  readonly before: Vec3;
+  /** Where the hero returns to after a fall. */
+  readonly safe: Vec3;
+  facing = Math.PI;
+  turn = 0;
+  grounded = false;
+  gliding = false;
+  cooldown = 0;
+  private elementAt = 0;
+  private body: RAPIER.RigidBody;
+  private collider: RAPIER.Collider;
+  private mover: RAPIER.KinematicCharacterController;
+  private sinceGround = 9;
+  private sinceJump = 9;
+  private jumping = false;
+  private sinking = 0;
+  private safeTimer = 0;
+
+  constructor(readonly id: HeroId, start: Vec3, private island: IslandDef, physics: Physics, private combat: Combat, private events: EventBus) {
+    this.position = { ...start }; this.before = { ...start }; this.safe = { ...start };
+    const { RAPIER, world } = physics;
+    this.body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(start.x, start.y + FEET, start.z));
+    this.collider = world.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(GROUPS.hero), this.body);
+    this.mover = world.createCharacterController(SKIN);
+    this.mover.enableAutostep(0.38, 0.15, false);
+    this.mover.enableSnapToGround(0.35);
+    this.mover.setMaxSlopeClimbAngle(0.87);
+    this.mover.setMinSlopeSlideAngle(0.95);
+    this.mover.setApplyImpulsesToDynamicBodies(true);
+    this.mover.setCharacterMass(3);
+  }
+
+  get element(): ElementId { return HERO_ELEMENTS[this.id][this.elementAt]!; }
+  get speed(): number { return Math.hypot(this.velocity.x, this.velocity.z); }
+
+  setElement(e: ElementId): void { this.elementAt = Math.max(0, HERO_ELEMENTS[this.id].indexOf(e)); }
+
+  step(intent: Intent, cameraYaw: number, dt: number): void {
+    Object.assign(this.before, this.position);
+    this.cooldown = Math.max(0, this.cooldown - dt);
+    if (intent.switchElement) {
+      this.elementAt = (this.elementAt + 1) % HERO_ELEMENTS[this.id].length;
+      this.events.emit('switch', { hero: this.id, element: this.element, at: { ...this.position } });
+    }
+    if (intent.burst && this.cooldown === 0) {
+      this.cooldown = BURST_COOLDOWN;
+      const at = { ...this.position };
+      this.combat.burst({ x: at.x, y: at.y + 0.8, z: at.z }, this.element, this.id);
+      this.events.emit('burst', { hero: this.id, element: this.element, at });
+    }
+
+    const stats = ELEMENTS[this.element], v = this.velocity;
+    // The stick is read from where this hero's own camera looks.
+    const sin = Math.sin(cameraYaw), cos = Math.cos(cameraYaw);
+    const wx = intent.x * cos - intent.y * sin, wz = -intent.x * sin - intent.y * cos;
+    const grip = this.grounded ? 14 : 5, k = 1 - Math.exp(-grip * dt), slow = this.sinking > 0 ? 0.35 : 1;
+    v.x += (wx * stats.speed * slow - v.x) * k;
+    v.z += (wz * stats.speed * slow - v.z) * k;
+    const pushing = Math.hypot(wx, wz) > 0.05;
+    if (pushing) {
+      let d = Math.atan2(wx, wz) - this.facing;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      const step = d * (1 - Math.exp(-13 * dt));
+      this.facing += step;
+      this.turn += (Math.max(-1, Math.min(1, d * 1.4)) - this.turn) * 0.2;
+    } else this.turn *= 0.85;
+
+    this.sinceGround = this.grounded ? 0 : this.sinceGround + dt;
+    this.sinceJump = intent.jumpPressed ? 0 : this.sinceJump + dt;
+    if (this.sinceJump < BUFFER && this.sinceGround < COYOTE && !this.jumping) {
+      v.y = stats.jump; this.jumping = true; this.sinceJump = 9;
+      this.events.emit('jump', { hero: this.id, at: { ...this.position } });
+    }
+    // A short press makes a lower jump.
+    if (this.jumping && v.y > 3.5 && !intent.jumpHeld) v.y -= 34 * dt;
+    v.y = Math.max(-26, v.y + GRAVITY * dt);
+    this.gliding = !!stats.glide && intent.jumpHeld && v.y < 0 && !this.grounded;
+    if (this.gliding) v.y = Math.max(v.y, stats.glide!);
+    if (this.grounded && !this.jumping) v.y = Math.min(v.y, -1.5);
+
+    this.mover.computeColliderMovement(this.collider, { x: v.x * dt, y: v.y * dt, z: v.z * dt }, undefined, GROUPS.hero);
+    const m = this.mover.computedMovement(), was = this.grounded, falling = v.y;
+    this.grounded = this.mover.computedGrounded() && v.y <= 0.01;
+    // Bumping into something stops that part of the movement.
+    if (v.y > 0 && m.y < v.y * dt * 0.4) v.y = 0;
+    if (Math.abs(m.x) < Math.abs(v.x * dt) * 0.5) v.x = m.x / dt;
+    if (Math.abs(m.z) < Math.abs(v.z * dt) * 0.5) v.z = m.z / dt;
+    if (this.grounded) { v.y = 0; this.jumping = false; }
+    this.position.x += m.x; this.position.y += m.y; this.position.z += m.z;
+    this.body.setNextKinematicTranslation({ x: this.position.x, y: this.position.y + FEET, z: this.position.z });
+    if (this.grounded && !was && falling < -5) this.events.emit('land', { hero: this.id, at: { ...this.position } });
+    this.checkLiquid(stats.safeIn, dt);
+  }
+
+  private checkLiquid(safeIn: 'lava' | 'water' | undefined, dt: number): void {
+    const p = this.position, into = liquidAt(this.island, p.x, p.y, p.z);
+    if (into && into !== safeIn) {
+      this.sinking += dt;
+      if (this.sinking > SINK_TIME || p.y < this.island.seaLevel - 1.2) { this.events.emit('fell', { hero: this.id, into, at: { ...p } }); this.moveTo(this.safe); }
+      return;
+    }
+    this.sinking = 0;
+    this.safeTimer += dt;
+    // Remember dry, level ground now and then, never a spot inside a pool.
+    if (this.grounded && !into && this.safeTimer > 0.4) { this.safeTimer = 0; Object.assign(this.safe, p); }
+  }
+
+  moveTo(at: Vec3): void {
+    Object.assign(this.position, { x: at.x, y: at.y + 0.3, z: at.z });
+    Object.assign(this.before, this.position);
+    Object.assign(this.velocity, { x: 0, y: 0, z: 0 });
+    this.sinking = 0; this.jumping = false; this.grounded = false;
+    this.body.setTranslation({ x: this.position.x, y: this.position.y + FEET, z: this.position.z }, true);
+    this.body.setNextKinematicTranslation(this.body.translation());
+  }
+}
