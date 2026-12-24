@@ -44,6 +44,8 @@ h2{font-size:34px;margin-bottom:6px}
 button:disabled{filter:saturate(.3) brightness(.8);cursor:default}
 #open{display:grid;gap:10px;justify-content:center;margin:14px}#open:empty{display:none}#note{background:#1a1525;padding:8px 14px;border-radius:10px;margin:14px auto;width:fit-content;max-width:calc(100% - 28px);text-align:center}
 #lobby{max-width:760px;margin:auto;padding:18px 16px 40px;text-align:center}
+dialog{border:3px solid #f0a92c;border-radius:20px;background:#33304f;color:var(--pale);padding:20px 22px;width:min(92vw,400px);max-height:94dvh;overflow:auto;text-align:center}dialog::backdrop{background:#0e0c12b8}dialog h2{font-size:28px}dialog p{margin:8px 0}dialog .row{justify-content:center;margin-top:6px}
+#codein{width:100%;font:800 34px/1 inherit;font-family:inherit;font-size:34px;letter-spacing:.22em;text-indent:.22em;text-align:center;text-transform:uppercase;padding:10px 4px 6px;border-radius:12px;border:3px solid var(--ink);background:var(--pale);color:var(--ink)}#codein:focus-visible{outline:4px solid var(--gold);outline-offset:2px}#codebad{min-height:1.45em;color:#ffb9a6;font-weight:700}#codebig{color:var(--gold);letter-spacing:.08em}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;text-align:left}.em{width:52px;height:52px;margin-right:4px}.top h2{display:flex;align-items:center;gap:.25em;margin:0;font-size:28px}
 .who{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:16px 0}
 .who button{padding:0 0 12px;overflow:hidden;border-width:4px;border-radius:18px;background:#a5300c;color:#fff;font-size:22px;font-weight:800;line-height:1.1}.who button+button{background:#0b5f96}
@@ -56,7 +58,7 @@ button:disabled{filter:saturate(.3) brightness(.8);cursor:default}
 #play{--g:clamp(104px,15vw,140px);--swap:94px;--jump:62px;position:fixed;inset:0;background:#131217;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 #stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw - 2*var(--g),100dvh*16/9)}
 #game{width:100%;aspect-ratio:16/9;display:block}
-#tools{position:absolute;right:calc(var(--g)/2 - 23px);top:6px;display:grid;gap:8px}#tools button{width:46px;height:46px;min-height:0;padding:0;display:grid;place-items:center;border-width:2px;box-shadow:none;background:#d9d3c4e6}
+#tools{position:absolute;right:calc(var(--g)/2 - 48px);top:6px;display:grid;grid-template-columns:auto auto;gap:6px}#tools button{width:45px;height:45px;min-height:0;padding:0;display:grid;place-items:center;border-width:2px;box-shadow:none;background:#d9d3c4e6}
 #tools svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}#mute .x{display:none}#mute.off .x{display:inline}#mute.off .w{display:none}
 #stick{position:absolute;left:calc(var(--g)/2);top:calc(100% - 62px);width:78px;height:78px;margin:-39px 0 0 -39px;border-radius:50%;background:#ffffff1c;border:3px solid #ffffff66;opacity:.7;pointer-events:none}
 #stick.live{opacity:1}#knob{position:absolute;left:50%;top:50%;width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;background:#f4f1e8d9;border:3px solid var(--ink)}
@@ -65,10 +67,10 @@ button:disabled{filter:saturate(.3) brightness(.8);cursor:default}
 #swapname{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #tips{display:none}
 #box{position:absolute;overflow:auto;padding:8px}#box section{padding:18px 20px}
-@media(max-height:350px) and (orientation:landscape){#tools{right:auto;left:calc(var(--g)/2 - 20px);gap:5px}#tools button{width:40px;height:40px}}
+@media(max-height:350px) and (orientation:landscape){#tools{right:auto;left:calc(var(--g)/2 - 43px);gap:5px}#tools button{width:40px;height:40px}}
 @media(max-height:480px){#box section{padding:10px 18px}#box h2{font-size:27px;margin-bottom:2px}#box p{margin:3px 0}.stars.big svg{width:38px;height:38px}#boxbtn{margin-top:8px}}
 @media(orientation:portrait){
-#stage{left:0;top:62px;transform:none;width:100vw}#tools{left:8px;right:8px;top:8px;grid-auto-flow:column;justify-content:end}
+#stage{left:0;top:62px;transform:none;width:100vw}#tools{left:8px;right:8px;top:8px;grid-template-columns:none;grid-auto-flow:column;justify-content:end}
 #tips{display:block;position:absolute;top:calc(62px + 56.25vw + 8px);left:0;right:0;margin:0;padding:0 16px 0 32px;font-size:15px;line-height:1.35;color:#d8d3c8;max-height:calc(100dvh - 62px - 56.25vw - 262px);overflow:hidden}
 #play{--swap:112px;--jump:72px}#swap{right:26px;bottom:44px}#jump{right:46px;bottom:calc(44px + var(--swap) + 10px)}#stick{left:104px;top:calc(100% - 104px)}
 }
@@ -133,15 +135,18 @@ main .head h2{font-size:calc(42*var(--u));margin:0 0 calc(4*var(--u))}.head p{ma
   main{padding:22px 14px 48px}.head img{width:66px;height:66px}.how{padding:18px 16px}
 }
 @media(prefers-reduced-motion:no-preference){#start,#create:enabled{animation:glow 2.4s ease-in-out infinite alternate}@keyframes glow{to{filter:drop-shadow(0 0 14px #ffb347)}}}
+.joinby button{height:max(44px,calc(46*var(--u)));min-width:calc(322*var(--u));padding:.1em 1.4em 0;font-size:max(15px,calc(20*var(--u)));color:#fff;background:#2b2140e6;border:2px solid #f2ecff;border-radius:99px;box-shadow:none;white-space:nowrap}
+.full svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}.full .x,.full.on .w{display:none}.full.on .x{display:inline}
+header .full{position:absolute;right:10px;top:10px;width:46px;height:46px;min-height:0;padding:0;display:grid;place-items:center;color:#fff;background:#2b2140d9;border:2px solid #f2ecff;border-radius:14px;box-shadow:none}
 #menu{container-type:inline-size;--u:.5px}#menu main{max-width:1240px;margin:auto;padding:18px 16px 56px}#menu .head{flex:1}
-.other{display:none}.computer .other{display:block}
+.kb{display:none;position:relative;left:auto;top:auto;transform:none;width:fit-content;margin:14px auto 0}.computer .kb{display:block}
 </style>
 </head>
 <body>
 <div id="home"><div class="land">
-<header><h1>Twin Elements</h1><p class="tag">Two players, two phones, seven elements.<br>Swap, combine and escape the temple.</p><button id="create" disabled>Connecting…</button><p class="other"><a href="desktop.html"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M16 17H3V3h20v3M10 17v4M6 21h8M18 9h8v12h-8z"/></svg>Play on one keyboard instead</a></p></header>
+<header><h1>Twin Elements</h1><p class="tag">Two players, two phones, seven elements.<br>Swap, combine and escape the temple.</p><button id="create" disabled>Connecting…</button><p class="other joinby"><button id="bycode" disabled>Join with a code</button></p><button class="full" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="w" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="x" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button></header>
 <div class="keys duo"><div><svg class="ic" viewBox="0 0 26 30" aria-hidden="true"><path fill="#ffb02e" d="M13 0c1 6 10 9 10 18a10 11 0 0 1-20 0c0-4 2-6 4-8 0 3 1 4 2 4 2-4 1-9 4-14z"/><path fill="#fff0a0" d="M13 14c1 4 5 5 5 9a5 5 0 0 1-10 0c0-4 4-5 5-9z"/></svg><span>Fire Boy</span><span>swaps Fire / Earth</span></div><div><svg class="ic" viewBox="0 0 26 30" aria-hidden="true"><path fill="#6fdcff" d="M13 0c3 7 10 12 10 19a10 10 0 0 1-20 0C3 12 10 7 13 0z"/><path fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" d="M8 19a5 5 0 0 0 5 5"/></svg><span>Water Girl</span><span>swaps Water / Air</span></div></div>
-<div id="open"></div><p id="note" role="status" hidden></p>
+<p class="other kb"><a href="desktop.html"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M16 17H3V3h20v3M10 17v4M6 21h8M18 9h8v12h-8z"/></svg>Play on one keyboard instead</a></p><div id="open"></div><p id="note" role="status" hidden></p>
 <main><div class="how">
 <section><h2>Elements</h2>
 <h3 class="part">Part 1</h3><ul>
@@ -164,17 +169,19 @@ main .head h2{font-size:calc(42*var(--u));margin:0 0 calc(4*var(--u))}.head p{ma
 <li><canvas data-el="fire electro" width="152" height="88"></canvas><span><b>Overloaded</b>Blasts metal and guards.</span></li>
 <li><canvas data-el="electro water" width="152" height="88"></canvas><span><b>Electro-Charged</b>Powers coils from afar and strikes enemies.</span></li></ul></section>
 </div></main></div></div>
+<dialog id="joinbox" aria-labelledby="jointitle"><form method="dialog"><h2 id="jointitle">Join with a code</h2><p>Type the 5 character code shown on Player 1's phone.</p><input id="codein" aria-label="Game code" aria-describedby="codebad" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go"><p id="codebad" role="alert"></p><div class="row"><button type="button" class="shut">Cancel</button><button id="codego" class="go">Join</button></div></form></dialog>
+<dialog id="fullbox" aria-labelledby="fulltitle"><form method="dialog"><h2 id="fulltitle">Full screen</h2><p id="fullhow"></p><div class="row"><button class="go">OK</button></div></form></dialog>
 <div id="lobby" hidden><div class="top"><h2>Game <span id="code"></span></h2><button id="leave">Leave</button></div>
 <p id="say" role="status"></p><button id="levelsgo" class="go" hidden>Choose a level</button>
 <div class="who"><button aria-pressed="false"><canvas width="300" height="320"></canvas>Fire Boy<span></span></button><button aria-pressed="false"><canvas width="300" height="320"></canvas>Water Girl<span></span></button></div>
-<div id="invite"><h3>Invite Player 2</h3><p>Send them this link and keep this page open.</p><input id="url" readonly aria-label="Invite link"><div class="row"><button id="copy" class="go">Copy link</button><button id="sharelink" hidden>Share</button></div>
+<div id="invite"><h3>Invite Player 2</h3><p>Send them this link, or tell them the code <b id="codebig"></b>. They can type it in with “Join with a code”. Keep this page open.</p><input id="url" readonly aria-label="Invite link"><div class="row"><button id="copy" class="go">Copy link</button><button id="sharelink" hidden>Share</button></div>
 <p id="claudeonly" hidden></p></div></div>
 <div id="menu" hidden><main><div class="top"><h2><img src="emblem.webp" alt="" width="58" height="58" class="em">Pick a level</h2><button id="tolobby">Characters</button></div><p style="margin:6px 0 0">Either of you can choose. Stars are for reaching both doors, finding every gem and never falling.</p>
 <h3 class="part">Part 1</h3><ol id="levels" class="levels"></ol>
 <h3 class="part">Part 2</h3><ol id="levels2" class="levels"></ol></main></div>
 <div id="play" hidden><div id="stage"><canvas id="game" role="img" aria-label="Game board"></canvas></div><ul id="tips"></ul>
 <div id="stick" aria-hidden="true"><div id="knob"></div></div><button id="jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11.500L12 5l6.500 6.500"/></svg></button><button id="swap"><canvas width="240" height="240"></canvas></button><span id="swapname" aria-live="polite"></span>
-<div id="tools"><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button><button id="restart" aria-label="Restart level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg></button><button id="mute" aria-pressed="true" aria-label="Sound on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="w" d="M16.500 9a4 4 0 0 1 0 6"/><path class="x" d="M17 9.500l5 5M22 9.500l-5 5"/></svg></button></div>
+<div id="tools"><button class="full" aria-label="Full screen"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="w" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path class="x" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button><button id="restart" aria-label="Restart level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg></button><button id="mute" aria-pressed="true" aria-label="Sound on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="w" d="M16.500 9a4 4 0 0 1 0 6"/><path class="x" d="M17 9.500l5 5M22 9.500l-5 5"/></svg></button></div>
 <div id="box" role="dialog" aria-modal="true" hidden><section><h2></h2><div id="boxbody"></div><div id="boxbtn"></div></section></div></div>
 <script id="sim">
 // ---------- Simulation: pure game rules, no drawing. Runs at 60 steps a second. ----------
@@ -1166,16 +1173,17 @@ function start(){
 }
 function homeUi(){
   const go=$('#create'),note=$('#note');go.disabled=!S.link;go.textContent=S.link?'Start a game':offline?'Not connected':'Connecting…';
+  $('#bycode').disabled=!S.link;
   note.textContent=offline||'';note.hidden=!offline;
   $('#open').innerHTML=S.waiting.slice(0,3).map(c=>`<button class="go" data-join="${c}">Join game ${c.toUpperCase()}</button>`).join('');
 }
 const inviteUrl=()=>(inClaude?PAGE_URL:location.origin+location.pathname)+'#join-'+S.code;
 function lobbyUi(){
-  $('#code').textContent=S.code.toUpperCase();const m=S.mate,both=ready();
+  $('#code').textContent=$('#codebig').textContent=S.code.toUpperCase();const m=S.mate,both=ready();
   $('#invite').hidden=!!m||!S.host;$('#url').value=inviteUrl();$('#claudeonly').hidden=!inClaude;$('#sharelink').hidden=inClaude||!navigator.share;
   document.querySelectorAll('.who button').forEach((b,i)=>{const mine=S.role===i,theirs=m?.r===i;b.disabled=theirs;b.setAttribute('aria-pressed',mine);b.querySelector('span').textContent=mine?'You':theirs?'Taken by your partner':'Tap to choose';b.classList.toggle('mine',mine);b.classList.toggle('theirs',theirs);});
   $('#say').textContent=m?(both?'Both ready!':S.role==null?'Your partner is here. Choose your character.':'Waiting for your partner to choose.')
-    :S.why=='full'?'This game already has two players.':S.host?(inClaude||S.link.up?'Choose your character while you wait for Player 2. After sending the link, come back to this page.':'Connecting…'):inClaude?'Looking for this game. Ask Player 1 to keep their page open.':S.link.up?'Looking for this game. Ask Player 1 to go back to the game page and keep it open.':'Connecting…';
+    :S.why=='full'?'This game already has two players.':S.host?(inClaude||S.link.up?'Choose your character while you wait for Player 2. After sending the link, come back to this page.':'Connecting…'):inClaude?'Looking for this game. Ask Player 1 to keep their page open.':S.link.up?'Looking for this game. Check the code, and ask Player 1 to go back to the game page and keep it open.':'Connecting…';
   $('#levelsgo').hidden=!both;
 }
 function menuCard(L,i){const o=save[i]||{},n=L.part2?i-PART1+1:i+1;return `<li><div><h3>${n}. ${L.name}</h3><span class="stars" role="img" aria-label="${o.stars||0} of 3 stars">${[1,2,3].map(k=>star(o.stars>=k)).join('')}</span></div><p>${L.about}${o.best?`. Best ${clock(o.best)}`:''}</p><div class="pick"><button data-n="${i}" aria-label="Play ${L.name} with no timer">No timer</button><button data-n="${i}" data-t="1" aria-label="Play ${L.name} timed, ${clock(L.limit)}">Timed ${clock(L.limit)}</button></div></li>`;}
@@ -1269,6 +1277,24 @@ on('#pause',()=>{if(!G.done&&S.mate&&!S.cmd.p)order('play',{same:true,p:true});}
 on('#mute',()=>{Snd.on=!Snd.on;$('#mute').classList.toggle('off',!Snd.on);$('#mute').setAttribute('aria-pressed',Snd.on);$('#mute').setAttribute('aria-label',Snd.on?'Sound on':'Sound off');});
 on('#copy',async()=>{const u=$('#url');let ok=false;try{await navigator.clipboard.writeText(u.value);ok=true;}catch{u.focus();u.select();try{ok=document.execCommand('copy');}catch{}}$('#copy').textContent=ok?'Copied':'Press and hold the link';setTimeout(()=>$('#copy').textContent='Copy link',2000);});
 on('#sharelink',()=>navigator.share({title:'Twin Elements',text:'Play Twin Elements with me',url:inviteUrl()}).catch(()=>{}));
+// typing the code instead of opening the link; pasting the whole link works too
+const codeOf=t=>{t=t.trim().toLowerCase();return /join-([a-z0-9]{5})(?![a-z0-9])/.exec(t)?.[1]??t.replace(/[^a-z0-9]/g,'');};
+on('#bycode',()=>{$('#codein').value='';$('#codebad').textContent='';$('#joinbox').showModal();$('#codein').focus();});
+on('#joinbox .shut',()=>$('#joinbox').close());
+$('#codein').addEventListener('input',e=>{if(/join-/i.test(e.target.value))e.target.value=codeOf(e.target.value);$('#codebad').textContent='';});
+$('#joinbox form').addEventListener('submit',e=>{const c=codeOf($('#codein').value);if(c.length!=5){e.preventDefault();$('#codebad').textContent='The code has 5 letters and numbers.';$('#codein').focus();return;}sit(c,false,null);});
+// full screen, where the phone allows it; iPhones only offer it to pages opened from the Home Screen
+const root=document.documentElement,goFull=root.requestFullscreen||root.webkitRequestFullscreen,isFull=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+const asApp=navigator.standalone||matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: fullscreen)').matches;
+function howFull(){
+  $('#fullhow').textContent=inClaude?'Full screen is not available here.':/iPhone|iPod/.test(navigator.userAgent)?'iPhone does not let web pages go full screen by themselves. In Safari, tap Share, then Add to Home Screen. Open the game from that icon and it fills the screen. To join a game there, use “Join with a code”.':'This browser does not allow full screen. Try adding the game to your home screen from the browser menu.';
+  if(G.state=='play'&&!G.done&&S.mate&&!S.cmd.p)order('play',{same:true,p:true});$('#fullbox').showModal();
+}
+for(const b of document.querySelectorAll('.full')){b.hidden=!!asApp;b.addEventListener('click',async()=>{
+  if(isFull())return (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+  if(!goFull)return howFull();try{await goFull.call(root,{navigationUI:'hide'});}catch{howFull();}
+});}
+for(const t of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(t,()=>{const f=isFull();for(const b of document.querySelectorAll('.full')){b.classList.toggle('on',f);b.setAttribute('aria-label',f?'Leave full screen':'Full screen');}});
 addEventListener('pointerdown',()=>Snd.wake(),{capture:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&G.state=='play'&&!G.done&&S.mate&&!S.cmd.p)order('play',{same:true,p:true});});
 document.querySelectorAll('canvas[data-el]').forEach(c=>{const x=c.getContext('2d');x.scale(2,2);const a=c.dataset.el.split(' ');a.forEach((el,i)=>badge(x,el,a.length>1?20+i*34:22,22,17));});
