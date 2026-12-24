@@ -9,7 +9,6 @@ import { readCode, Session } from '../src/net/session';
 import { EventBus } from '../src/core/events';
 import { ALL_ELEMENTS, type HeroId } from '../src/core/types';
 import { Gems } from '../src/gems/gems';
-import { Monsters } from '../src/monsters/monsters';
 import { SAVE_KEY, Store } from '../src/saves/store';
 import { ShrineProgress } from '../src/world/shrines';
 import { sevenShrines } from '../src/world/islands/sevenShrines';
@@ -168,23 +167,8 @@ describe('shrines and bursts', () => {
   });
 });
 
-describe('groundwork for monsters and gems', () => {
+describe('gems on the island', () => {
   const hero = [{ x: 0, y: 0, z: 0 }];
-  it('monsters approach, take elemental damage and are beaten', () => {
-    const events = new EventBus(), combat = new Combat(), monsters = new Monsters(combat, events, () => hero), beaten: string[] = [];
-    events.on('monsterDefeated', (e) => beaten.push(e.kind));
-    const m = monsters.spawn({ kind: 'test', element: 'fire', health: 12, radius: 0.5, speed: 2, takes: { water: 2 } }, { x: 6, y: 0, z: 0 });
-    for (let i = 0; i < 60; i++) monsters.step(DT);
-    expect(m.position.x).toBeCloseTo(4, 1);
-    combat.burst(hero[0]!, 'water', 1);
-    expect(beaten).toEqual(['test']); expect(monsters.alive.size).toBe(0);
-    expect(combat.burst(hero[0]!, 'water', 1)).toBe(0);
-  });
-  it('bosses change phase as they weaken', () => {
-    const monsters = new Monsters(new Combat(), new EventBus(), () => hero);
-    const b = monsters.spawn({ kind: 'boss', element: 'earth', health: 100, radius: 2, speed: 1, boss: { phases: [{ below: 1, speed: 1 }, { below: 0.5, speed: 3 }] } }, { x: 5, y: 0, z: 0 });
-    expect(b.speed).toBe(1); b.health = 40; expect(b.speed).toBe(3);
-  });
   it('gems are found once and stay found', () => {
     const events = new EventBus(), got: HeroId[] = [], defs = [{ id: 'a', at: { x: 0.5, y: 0, z: 0 } }, { id: 'b', at: { x: 0, y: 0, z: 0 } }];
     events.on('gem', (e) => got.push(e.hero));

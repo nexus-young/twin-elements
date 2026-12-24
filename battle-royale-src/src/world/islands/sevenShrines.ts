@@ -34,6 +34,5 @@ export const sevenShrines: IslandDef = {
     { kind: 'ball', x: -6, z: 2 }, { kind: 'ball', x: 7, z: 9 }, { kind: 'ball', x: 5, z: -6 },
     { kind: 'crate', x: 8, z: 1 }, { kind: 'crate', x: 9.4, z: 1.4 }, { kind: 'crate', x: -9, z: 8 },
   ],
-  monsters: [],
   gems: [],
 };

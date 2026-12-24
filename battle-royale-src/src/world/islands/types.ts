@@ -1,5 +1,4 @@
 import type { GemDef } from '../../gems/gems';
-import type { MonsterDef } from '../../monsters/monsters';
 import type { ElementId, Vec3 } from '../../core/types';
 
 export type Biome = 'fire' | 'earth' | 'dendro' | 'electro' | 'water' | 'air' | 'cryo' | 'temple';
@@ -28,6 +27,5 @@ export interface IslandDef {
   pools: readonly Pool[];
   shrines: readonly ShrineDef[];
   loose: readonly { kind: 'ball' | 'crate'; x: number; z: number }[];
-  monsters: readonly { def: MonsterDef; at: Vec3 }[];
   gems: readonly GemDef[];
 }

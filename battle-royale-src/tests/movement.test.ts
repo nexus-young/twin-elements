@@ -4,19 +4,20 @@ import { Hero, SPRINT } from '../src/characters/hero';
 import { Combat } from '../src/combat/combat';
 import { idle, type Intent } from '../src/controls/intent';
 import { EventBus } from '../src/core/events';
+import { islandGround } from '../src/world/ground';
 import type { IslandDef } from '../src/world/islands/types';
 import { createPhysics, STEP, type Physics } from '../src/world/physics';
 
 // A bare field with one wall and one lava pool.
 const field: IslandDef = {
-  name: 'Field', seed: 1, radius: 400, seaLevel: -20, spawns: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }], shrines: [], loose: [], monsters: [], gems: [],
+  name: 'Field', seed: 1, radius: 400, seaLevel: -20, spawns: [{ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }], shrines: [], loose: [], gems: [],
   zones: [{ biome: 'fire', x: 40, z: 0, flat: 10, reach: 12, height: 0 }], pools: [{ kind: 'lava', x: 40, z: 0, radius: 6, depth: 1 }],
 };
 let physics: Physics, events: EventBus;
 const go = (hero: Hero, ask: Partial<Intent>, seconds: number, each?: () => void) => { for (let t = 0; t < seconds; t += STEP) { hero.step({ ...idle(), ...ask }, 0, STEP); physics.world.step(); each?.(); } };
 
 beforeEach(async () => { physics = await createPhysics(); events = new EventBus(); physics.box({ x: 0, y: -0.5, z: 0 }, { x: 60, y: 0.5, z: 60 }); physics.world.step(); });
-const make = (id: 0 | 1 = 0, at = { x: 0, y: 0.2, z: 0 }) => new Hero(id, at, field, physics, new Combat(), events);
+const make = (id: 0 | 1 = 0, at = { x: 0, y: 0.2, z: 0 }) => new Hero(id, at, islandGround(field), physics, new Combat(), events);
 
 describe('heroes', () => {
   it('walks at its own speed and stops', () => {
