@@ -27,9 +27,13 @@ h2{font-size:34px;margin-bottom:6px}
 .levels{list-style:none;margin:18px 0 48px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr));gap:22px}
 .levels li{background:var(--stone);border:4px solid var(--ink);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
 .levels canvas{width:100%;display:block;border-bottom:4px solid var(--ink)}
-.levels li>div:not(.pick){display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px 0}
+.levels li>div{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px 0}
 .levels h3{font-size:20px}.levels p{margin:4px 14px 12px;flex:1}
-.levels .times{flex:none;margin-top:-8px;opacity:.8}.pick{display:grid;padding:0 14px 18px}.pick button{padding-inline:6px}.pick button{background:var(--gold)}
+.levels .times{flex:none;margin-top:-8px;opacity:.8}
+/* the whole card is the button: a clear layer over it starts the level */
+.levels li{position:relative;transition:transform .12s}.levels .card{position:absolute;inset:0;width:100%;min-height:0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;transform:none;filter:none;outline:none;touch-action:manipulation}
+.levels li:has(.card:focus-visible){outline:4px solid #fff;outline-offset:3px}.levels li:has(.card:active){transform:scale(.98)}
+@media(hover:hover){.levels li:hover{outline:4px solid var(--gold);outline-offset:1px}}
 .stars{display:flex;flex:none}.stars svg{width:20px;height:20px;fill:#2a292e;stroke:var(--ink);stroke-width:1.5}.stars .on{fill:var(--gold)}.stars.big{justify-content:center;gap:8px}.stars.big svg{width:min(64px,15vw);height:min(64px,15vw)}
 .part{font-size:24px;margin-top:26px}
 .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:36px}
@@ -80,7 +84,7 @@ main .head h2{font-size:calc(42*var(--u));margin:0 0 calc(4*var(--u))}.head p{ma
 <div class="land">
 <h1>Twin Elements</h1><p class="other"><a href="phones.html#phones"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M16 17H3V3h20v3M10 17v4M6 21h8M18 9h8v12h-8z"/></svg>Play on two devices</a></p>
 <main>
-<div class="head"><img src="emblem.webp" width="116" height="116" alt=""><h2>Pick a level</h2><p>The clock starts by itself on every level. Stars are for reaching both doors, finding every gem, never falling and finishing within the time limit.</p></div>
+<div class="head"><img src="emblem.webp" width="116" height="116" alt=""><h2>Pick a level</h2><p>Click a level to play. The clock starts by itself on every level. Stars are for reaching both doors, finding every gem, never falling and finishing within the time limit.</p></div>
 <h3 class="part">Part 1</h3><ol id="levels" class="levels"></ol>
 <h3 class="part">Part 2</h3><ol id="levels2" class="levels"></ol>
 <h3 class="part">Part 3</h3><ol id="levels3" class="levels"></ol>
@@ -399,12 +403,12 @@ class World{
 const upRight=f=>[['.',26,f-5,30,f-5],['#',29,f-2,30,f-1],['-',26,f-4,27,f-4]];
 const upLeft =f=>[['.',1,f-5,5,f-5],['#',1,f-2,2,f-1],['-',4,f-4,5,f-4]];
 const LEVELS=[
-{name:'First Sparks',about:'Learn your elements',limit:120,
+{name:'First Sparks',about:'Learn your elements',limit:85,
  tiles:[['L',8,17,9,17],['W',14,17,15,17],['T',20,17,23,17],['#',1,12,30,12],...upRight(17),['W',18,12,20,12],['L',11,12,13,12],['#',1,7,30,7],...upLeft(12),['T',11,7,14,7],['#',19,5,21,6]],
  gems:[['fire',8,15],['water',14,15],['earth',21,15],['fire',12,10],['water',19,10],['earth',12,5],['air',20,3]],
  start:[[2,16],[4,16]],exits:[[26,6],[28,6]],
  tips:[[8.9,14.1,'Fire walks on lava'],[15,14.1,'Water walks on water'],[22,14.1,'Earth walks on thorns.\nAir: hold jump to glide'],[4,14.1,'E swaps Fire / Earth\n/ swaps Water / Air']]},
-{name:'Overgrown Ruins',about:'Burn, douse and grow',limit:150,
+{name:'Overgrown Ruins',about:'Burn, douse and grow',limit:50,
  tiles:[['v',8,13,8,16],['F',13,13,13,16],['#',1,12,30,12],['.',16,12,20,12],['v',24,13,24,16],
   ['v',11,8,11,11],['L',5,12,8,12],['F',23,8,23,11],['#',1,7,30,7],...upRight(12),['#',14,3,15,6],['v',9,1,9,6]],
  sprouts:[[18,16,[[19,20,15],[16,17,13]]],[20,6,[[16,17,5]]]],
@@ -412,7 +416,7 @@ const LEVELS=[
  gems:[['fire',6,10],['earth',28,16],['water',23,10],['air',22,3],['earth',12,6],['water',7,5]],
  start:[[2,16],[4,16]],exits:[[3,6],[5,6]],
  tips:[[5,14.1,'Fire burns vines'],[10.8,14.1,'Water puts\nout flames'],[18.4,14.6,'Water grows sprouts'],[4.5,9.2,'Light the torch\nto open the gate']]},
-{name:'Weight of Stone',about:'Boulders, plates and lifts',limit:180,
+{name:'Weight of Stone',about:'Boulders, plates and lifts',limit:40,
  tiles:[['#',1,12,30,12],['.',23,12,25,12],['c',15,8,15,11],['#',1,7,30,7],...upLeft(12),['c',12,7,15,7],['T',19,7,23,7]],
  rocks:[[7,16],[12,11]],
  plates:[['a',12,16,1],['b',20,16,0],['b',19,11,0],['d',8,11,1]],
@@ -420,30 +424,30 @@ const LEVELS=[
  gems:[['earth',9,16],['air',24,14],['water',28,11],['earth',10,11],['fire',14,5],['earth',21,5],['air',21,3]],
  start:[[2,16],[4,16]],exits:[[26,6],[28,6]],
  tips:[[8,14.1,'Only Earth can push boulders'],[12.5,15.1,'Heavy plate'],[21.5,14.1,'One holds the plate,\nthe other rides'],[18.2,9.2,'Earth breaks\ncracked rock']]},
-{name:'Windswept Shaft',about:'Updrafts, clouds and windmills',limit:180,
+{name:'Windswept Shaft',about:'Updrafts, clouds and windmills',limit:40,
  tiles:[['#',5,12,30,12],['.',27,12,29,12],['u',2,4,3,16],['T',14,12,18,12],['#',5,7,30,7],['.',13,7,20,7],['C',14,7,15,7],['C',18,6,19,6],['.',24,7,26,7]],
  mills:[['a',9,11,9],['b',22,6,9]],lifts:[['a',27,29,17,12],['b',24,26,12,7]],
  plates:[['c',7,11,1]],doors:[['c',11,1,6]],
  gems:[['fire',20,16],['earth',16,10],['air',2,7],['air',18,4],['water',9,6],['fire',21,11]],
  start:[[7,16],[5,16]],exits:[[27.9,6],[29.4,6]],
  tips:[[5.6,14.1,'Air rides the updraft'],[25,14.6,'Wait on the lift'],[10.5,9.2,'Air spins windmills'],[16.8,4.6,'Clouds hold\nonly Air']]},
-{name:'Steam Works',about:'Launch together with Vaporize',limit:180,
+{name:'Steam Works',about:'Launch together with Vaporize',limit:100,
  tiles:[['#',9,12,30,16],['L',13,12,15,12],['W',18,12,20,12],['#',25,8,30,11],['#',5,5,22,5],['T',12,5,15,5]],
  gems:[['fire',14,10],['water',19,10],['fire',4,12],['water',6,12],['earth',13,3],['air',14,2],['air',28,5]],
  start:[[2,16],[4,16]],exits:[[6,4],[8,4]],
  tips:[[4.6,13.4,'Stand close as Fire + Water.\nSwapping into the pair\nlaunches you both'],[23.2,9.4,'Again!'],[27.6,3.4,'One more, to the left']]},
-{name:'Frozen Crossing',about:'Thin ice and crystal shields',limit:180,
+{name:'Frozen Crossing',about:'Thin ice and crystal shields',limit:45,
  tiles:[['#',1,14,30,16],['.',7,14,14,16],['P',7,17,14,17],['i',7,14,14,14],['i',19,10,19,13],['#',1,9,30,9],...upRight(14),['P',9,9,19,9],['#',1,4,30,4],...upLeft(9),['i',12,4,15,4],['i',21,1,21,3]],
  gems:[['earth',10,13],['air',12,11],['fire',23,13],['earth',14,7],['water',14,8],['earth',13,3],['water',24,3]],
  start:[[2,13],[4,13]],exits:[[26,3],[28,3]],
  tips:[[10.9,12.1,'Fire melts ice. Cross as Earth'],[22.8,11.1,'Ice freezes again!'],[22.6,6.1,'Earth + Water, close together:\nCrystallize shields you both']]},
-{name:'Lantern Dark',about:'Light the way with Swirl',limit:200,dark:true,
+{name:'Lantern Dark',about:'Light the way with Swirl',limit:40,dark:true,
  tiles:[['g',14,13],['g',16,13],['g',14,14,16,14],['L',20,17,22,17],['#',1,12,30,12],...upRight(17),['W',17,12,19,12],['g',9,8],['g',11,8],['g',9,9,11,9],['#',1,7,30,7],...upLeft(12),['T',9,7,12,7],['g',16,2],['g',18,2],['g',16,3,18,3]],
  torches:[['a',7,16],['a',15,13],['a',10,8],['a',17,2]],doors:[['a',22,1,6]],
  gems:[['fire',21,15],['water',18,10],['earth',11,5],['air',13,11],['fire',25,11],['water',15,6]],
  start:[[2,16],[4,16]],exits:[[26,6],[28,6]],
  tips:[[4,14.1,'Light every torch'],[11.5,15.1,'Caged? Fire + Air, close:\nSwirl spreads the flame']]},
-{name:'Rising Tide',about:'Outrun the poison together',limit:120,flood:{wait:12,rate:4.5},
+{name:'Rising Tide',about:'Outrun the poison together',limit:40,flood:{wait:12,rate:4.5},
  tiles:[['v',7,13,7,16],['F',12,13,13,16],['L',17,17,18,17],['W',21,17,22,17],['#',1,12,30,12],...upRight(17),['c',22,8,22,11],['T',8,12,10,12],['#',1,7,30,7],...upLeft(12),['#',12,3,13,6],['i',19,1,19,6]],
  mills:[['a',17,11,6]],doors:[['a',13,8,11]],sprouts:[[8,6,[[10,11,5]]]],
  gems:[['fire',17,15],['water',21,15],['earth',9,10],['air',12,1],['fire',23,6]],
@@ -453,63 +457,63 @@ const LEVELS=[
 // Z electric floor  z electric field  H climbing vine (Dendro)  M metal (Overloaded)  I permafrost (Melt)
 // foes: [kind, x0, y0, x1, y1, speed]   coils: [id, x, y, seconds]   movers: [x0, y0, x1, y1, width, speed]
 // a sprout with a number of seconds at the end answers to Dendro and withers again
-{part2:true,name:'Leaf and Frost',about:'Meet Dendro and Cryo',limit:150,
+{part2:true,name:'Leaf and Frost',about:'Meet Dendro and Cryo',limit:85,
  tiles:[['W',9,17,16,17],['#',1,12,30,12],['.',25,12,27,12],['.',29,12,30,12],['H',29,11,29,16],['L',11,12,20,12],['#',1,7,30,7],...upLeft(12),['W',10,7,17,7]],
  plates:[['a',28,11,0]],lifts:[['a',25,27,17,12]],sprouts:[[23,11,[[11,21,11]],8]],
  foes:[['leaf',18,16,23,16,1.2],['frost',6,11,9,11,1],['fire',19,6,23,6,1.3]],
  gems:[['cryo',12,15],['dendro',29,14],['fire',15,11],['dendro',14,9],['water',13,5],['cryo',16,5]],
  start:[[2,16],[4,16]],exits:[[26,6],[28,6]],
  tips:[[4,13.8,'E: Fire, Earth, Dendro\n/: Water, Air, Cryo'],[12.5,13.7,'Cryo freezes water.\nFire would melt it'],[20.7,14.1,'Fire burns leaf slimes'],[26.2,14.6,'Dendro climbs'],[24.4,8.6,'Dendro grows\na leaf bridge']]},
-{part2:true,name:'Bloom Garden',about:'Bounce on Bloom flowers',limit:180,
+{part2:true,name:'Bloom Garden',about:'Bounce on Bloom flowers',limit:50,
  tiles:[['#',11,12,30,16],['T',16,12,18,12],['#',23,7,30,11],['#',3,4,20,4]],
  plates:[['a',3,16,1],['a',14,11,0]],doors:[['a',12,5,11]],
  foes:[['fire',25,6,29,6,1.2],['frost',10,3,15,3,1.3]],
  gems:[['water',8,12],['earth',17,10],['dendro',20,9],['air',29,4],['fire',18,2],['cryo',12,2]],
  start:[[5,16],[7,16]],exits:[[5,3],[7,3]],
  tips:[[6.5,13.3,'Dendro + Water: Bloom.\nDrop onto the flower to bounce'],[3.4,15,'Hold it'],[20.5,8.6,'Bloom again'],[26.5,3.2,'And back left']]},
-{part2:true,name:'Slime Patrol',about:'Every slime has a weakness',limit:200,
+{part2:true,name:'Slime Patrol',about:'Every slime has a weakness',limit:65,
  tiles:[['#',20,14,20,16],['#',1,12,30,12],['.',18,12,21,12],...upRight(17),['#',1,7,30,7],...upLeft(12),['P',10,7,12,7]],
  doors:[['k',6,8,11]],
  foes:[['fire',7,16,11,16,1.3],['water',14,16,19,16,1.2],['fire',22,11,25,11,1.3,{id:'k'}],['frost',13,11,16,11,1.3,{id:'k'}],['leaf',9,9,9,11,1.2,{id:'k'}],['leaf',12,3,12,6,1.5],['fire',17,6,22,6,2]],
  gems:[['fire',12,16],['water',20,12],['cryo',24,15],['dendro',10,11],['air',12,4],['earth',23,6]],
  start:[[2,16],[4,16]],exits:[[26,6],[28,6]],
  tips:[[8.8,14,'Water beats fire slimes'],[16.4,13.9,'Cryo freezes slimes.\nStand on the block'],[14,9.3,'Beat all three\nto open the gate']]},
-{part2:true,name:'First Lightning',about:'Turn Electro together',limit:200,
+{part2:true,name:'First Lightning',about:'Turn Electro together',limit:70,
  tiles:[['Z',9,17,16,17],['z',19,13,19,16],['#',1,12,30,12],...upRight(17),['T',11,12,14,12],['z',22,8,22,11],['#',1,7,30,7],...upLeft(12),['Z',9,7,15,7]],
  coils:[['a',22,16,0],['b',19,11,12]],doors:[['a',24,13,16],['b',8,8,11]],
  foes:[['water',15,11,18,11,1.2],['fire',18,6,23,6,1.8]],
  gems:[['electro',12,15],['electro',15,15],['earth',13,10],['electro',11,5],['electro',14,5],['water',21,6]],
  start:[[2,16],[4,16]],exits:[[26,6],[28,6]],
  tips:[[4.7,13.6,'Stand side by side and both\ntap twice: E E and / /'],[12.9,14,'Electro lasts 10 seconds'],[21.7,13.7,'Electro powers\ncoils'],[17,9,'This one runs out']]},
-{part2:true,name:'Demolition',about:'Overloaded breaks metal',limit:220,
+{part2:true,name:'Demolition',about:'Overloaded breaks metal',limit:65,
  tiles:[['#',1,5,30,5],['M',25,5,28,5],['L',10,5,12,5],['#',1,11,30,11],['M',3,11,6,11],['M',11,6,11,10],['Z',9,17,14,17],['z',17,12,17,16]],
  coils:[['a',20,16,0]],doors:[['a',23,12,16]],
  foes:[['leaf',15,4,20,4,1.5],['guard',14,10,21,10,1.6],['water',7,14,7,16,1]],
  gems:[['fire',11,3],['air',18,2],['earth',29,10],['water',9,10],['electro',12,15],['dendro',2,16]],
  start:[[2,4],[4,4]],exits:[[26,16],[28,16]],
  tips:[[24.2,2,'Turn Electro together, then Fire Boy taps E\nto drop back to Fire: Overloaded'],[18,7.6,'Metal guards fall\nonly to a blast'],[7.4,7.6,'Down again']]},
-{part2:true,name:'Deep Thaw',about:'Melt the permafrost',limit:220,
+{part2:true,name:'Deep Thaw',about:'Melt the permafrost',limit:35,
  tiles:[['I',9,13,11,16],['W',19,17,25,17],['#',1,12,30,12],...upRight(17),['W',15,12,21,12],['I',9,8,10,11],['#',1,7,30,7],...upLeft(12),['g',12,2],['g',14,2],['I',12,3,14,3],['g',12,3],['g',14,3]],
  rocks:[[13,2]],plates:[['c',13,6,1]],doors:[['c',19,1,6]],
  foes:[['frost',13,16,17,16,1.6,{chase:true}],['fire',11,11,13,11,1.2],['leaf',16,6,18,6,1]],
  gems:[['earth',10,16],['cryo',22,15],['dendro',28,12],['cryo',18,10],['water',12,10],['fire',23,6]],
  start:[[2,16],[4,16]],exits:[[26,6],[28,6]],
  tips:[[4.7,13.8,'Fire + Cryo: Melt\nbreaks permafrost'],[9.2,4,'What holds\nthe boulder?']]},
-{part2:true,name:'Drifting Stones',about:'Ride moving platforms',limit:220,
+{part2:true,name:'Drifting Stones',about:'Ride moving platforms',limit:55,
  tiles:[['P',7,17,30,17],['#',16,14,17,16],['#',21,9,30,9],['#',29,7,30,8],['#',1,5,10,5]],
  movers:[[7,15,13,15,3,1.5],[18,14,18,8.75,3,1.4,.5],[11,5,25,5,3,1.8,.5]],
  foes:[['fire',11,10,11,14,1.4],['leaf',24,8,27,8,1.4],['water',18,2,18,4,1.1],['frost',6,4,9,4,1]],
  gems:[['water',9,13],['earth',17,12],['cryo',23,7],['fire',28,7],['air',21,2],['dendro',2,3]],
  start:[[2,16],[4,16]],exits:[[2,4],[4,4]],
  tips:[[4,13.9,'Mind the poison'],[25.6,6,'Catch the next one']]},
-{part2:true,name:'Storm Circuit',about:'Chain lightning through cages',limit:240,
+{part2:true,name:'Storm Circuit',about:'Chain lightning through cages',limit:75,
  tiles:[['g',12,13],['g',14,13],['g',12,14,14,14],['W',19,17,21,17],['#',1,12,30,12],...upRight(17),['g',20,8],['g',22,8],['g',20,9,22,9],['g',7,8],['g',9,8],['g',7,9,9,9],['Z',13,12,17,12],['#',1,7,30,7],...upLeft(12),['z',11,1,11,6],['T',17,7,20,7]],
  coils:[['a',13,13,0],['b',21,8,20],['b',8,8,20]],doors:[['a',24,13,16],['b',6,8,11]],
  foes:[['guard',7,16,12,16,1.2],['fire',18,11,23,11,1.4],['guard',14,6,23,6,1.8]],
  gems:[['cryo',20,15],['fire',27,16],['electro',15,10],['water',8,11],['earth',19,5],['air',24,3]],
  start:[[2,16],[4,16]],exits:[[27,6],[29,6]],
  tips:[[5.2,13.6,'From Electro, Water Girl drops back\nto Water: Electro-Charged'],[16,9.3,'Two coils, 20 seconds']]},
-{part2:true,name:'Parted Ways',about:'Help each other across the wall',limit:220,
+{part2:true,name:'Parted Ways',about:'Help each other across the wall',limit:70,
  tiles:[['#',15,7,16,16],['#',1,12,14,12],['.',1,12,2,12],['H',2,11,2,16],['T',6,17,9,17],['#',17,12,30,12],['.',28,12,30,12],['W',20,17,22,17],['u',29,4,30,16],['#',1,7,14,7],['.',13,7,14,7],['H',13,6,13,11],['#',17,7,27,7],['M',22,1,22,6]],
  plates:[['a',25,16,0],['b',5,11,0],['c',19,11,0],['d',9,6,0]],
  doors:[['a',4,13,16],['b',27,13,16],['c',10,8,11],['d',26,1,6]],
@@ -517,21 +521,21 @@ const LEVELS=[
  gems:[['earth',8,15],['water',21,15],['fire',12,11],['dendro',13,8],['cryo',23,11],['air',29,6]],
  start:[[12,16],[18,16]],exits:[[17,6],[19,6]],
  tips:[[11.8,13.9,'Plates open doors\nfor your partner'],[24.5,1.8,'Reactions\npass through\nwalls']]},
-{part2:true,name:'Midnight Cellar',about:'Slimes in the dark',limit:240,dark:true,
+{part2:true,name:'Midnight Cellar',about:'Slimes in the dark',limit:70,dark:true,
  tiles:[['W',7,17,13,17],['g',22,13],['g',24,13],['g',22,14,24,14],['#',1,12,30,12],...upRight(17),['I',20,8,21,11],['Z',8,12,12,12],['#',1,7,30,7],...upLeft(12),['z',9,1,9,6],['g',12,2],['g',14,2],['g',12,3,14,3],['P',15,7,20,7]],
  torches:[['t',23,13],['t',13,2]],doors:[['t',23,1,6]],
  foes:[['leaf',16,16,21,16,1.5,{chase:true}],['water',14,11,18,11,1.3],['frost',7,9,7,11,1]],
  gems:[['cryo',10,15],['fire',24,16],['electro',10,10],['dendro',29,13],['water',12,5],['earth',17,5]],
  start:[[2,16],[4,16]],exits:[[26,6],[28,6]],
  tips:[[4,14,'Stay near the light'],[17.5,3.4,'Too wide to jump.\nShields up']]},
-{part2:true,name:'Winter Flood',about:'Every power, rising poison',limit:150,flood:{wait:20,rate:4},
+{part2:true,name:'Winter Flood',about:'Every power, rising poison',limit:35,flood:{wait:20,rate:4},
  tiles:[['W',8,17,14,17],['M',19,13,19,16],['#',1,12,30,12],...upRight(17),['I',20,8,21,11],['P',8,12,15,12],['#',1,7,30,7],...upLeft(12),['Z',9,7,13,7],['z',17,1,17,6]],
  sprouts:[[17,11,[[8,15,11]],10]],
  foes:[['leaf',22,16,26,16,1.4],['frost',22,11,25,11,1.2],['fire',19,6,24,6,1.8]],
  gems:[['cryo',11,15],['fire',21,16],['dendro',12,9],['electro',11,5],['water',21,6]],
  start:[[2,16],[4,16]],exits:[[26,6],[28,6]],
  tips:[[4,13.9,'Freeze, blast, melt, grow.\nKeep climbing!']]},
-{part2:true,name:'The Storm King',about:'Break four shields to win',limit:300,
+{part2:true,name:'The Storm King',about:'Break four shields to win',limit:210,
  tiles:[['-',1,15,2,15],['-',29,15,30,15],['-',3,14,7,14],['-',24,14,28,14],['-',9,12,22,12],['-',23,10,26,10],['-',5,10,8,10],['-',27,8,30,8],['-',1,8,4,8],['#',20,5,28,5],['-',29,6,30,6]],
  doors:[['k',27,1,4]],
  foes:[['king',7,16,24,16,1.3,{id:'k',needs:['Melt','Swirl','Electro-Charged','Overloaded']}],['fire',12,8,19,8,1.2]],
@@ -551,7 +555,7 @@ function sketch(name,about,limit,picture,more){
   L.start=[at[1],at[2]];L.exits=[at.X,at.Y];return Object.assign(L,more(at));
 }
 LEVELS.push(
-sketch('Broken Terraces','Four crooked floors, two lifts',300,`
+sketch('Broken Terraces','Four crooked floors, two lifts',150,`
 ################################
 #.................#............#
 #.....a.....f.....M............#
@@ -574,7 +578,7 @@ sketch('Broken Terraces','Four crooked floors, two lifts',300,`
  sprouts:[[...p.S,[[12,17,12]],9]],
  foes:[['water',20,16,25,16,1.3],['leaf',19,12,27,12,1.4],['frost',21,8,27,8,1.2],['fire',20,4,23,4,1.8]],
  tips:[[16.5,14.6,'Too wide for Fire Boy.\nFreeze it for him'],[9.5,10.7,'Dendro grows\na bridge'],[24,10.7,'Hold it, one rides'],[9.8,6.9,'Shields up'],[15.8,2,'Overloaded']]})),
-sketch('The Maze Below','Open doors for each other, all the way down',330,`
+sketch('The Maze Below','Open doors for each other, all the way down',165,`
 ################################
 #..............##..............#
 #.....d........##......a.......#
@@ -598,7 +602,7 @@ sketch('The Maze Below','Open doors for each other, all the way down',330,`
  torches:[['k',...p.J]],mills:[['t',...p.K,8]],
  foes:[['frost',4,7,7,7,1],['fire',23,7,28,7,1.5],['leaf',5,10,7,10,1],['fire',25,10,29,10,1.6],['frost',10,13,14,13,1.2],['fire',21,13,25,13,1.4],['leaf',4,16,11,16,1.5],['fire',28,16,30,16,1]],
  tips:[[12.5,1.6,'Your plate opens\nyour partner\'s door'],[27.9,11.5,'Air, but briefly'],[17.5,14,'Together again']]})),
-sketch('Twin Towers','Raise each other, floor by floor',330,`
+sketch('Twin Towers','Raise each other, floor by floor',165,`
 ################################
 #..............................#
 #.a............................#
@@ -622,7 +626,7 @@ sketch('Twin Towers','Raise each other, floor by floor',330,`
  foes:[['leaf',4,16,9,16,1.3],['water',20,16,24,16,1.4],['frost',3,12,6,12,1.2],['fire',25,12,28,12,1.2],['fire',3,8,9,8,1.5],['frost',21,8,28,8,1.5]],
  movers:[[12,3,17,3,2,1.2]],
  tips:[[21,14.4,'Hold it, your\npartner rides'],[7,9.8,'Now lift them'],[24.5,9.8,'Air turns it for\nthe other tower'],[15.5,6.6,'Leap up between\nthe towers'],[12,1.6,'Freeze, or shields up']]})),
-sketch('Crosswind Keep','Wind on one side, vines on the other',330,`
+sketch('Crosswind Keep','Wind on one side, vines on the other',165,`
 ################################
 #..#...........................#
 #.............y................#
@@ -644,7 +648,7 @@ sketch('Crosswind Keep','Wind on one side, vines on the other',330,`
  lifts:[['m',18,19,9,5]],plates:[['a',...p.A],['b',...p.O],['c',...p.G]],doors:[['a',3,14,16],['b',27,14,16],['c',3,2,4]],mills:[['m',...p.J,10]],
  foes:[['fire',20,16,23,16,1.4],['water',5,16,9,16,1.3],['leaf',20,8,24,8,1.2],['fire',4,4,8,4,1.4],['frost',21,2,21,4,1]],
  tips:[[24.5,13.6,'Open the wind shaft'],[8,9.8,'Your turn to hold'],[22,6.4,'Hold the top\ndoor open'],[6.2,2,'Spin once your\npartner is on the lift']]})),
-sketch('Boulder Run','Three boulders, all the way to the bottom',360,`
+sketch('Boulder Run','Three boulders, all the way to the bottom',180,`
 ################################
 #..............................#
 #...e.......a..................#
@@ -666,7 +670,7 @@ sketch('Boulder Run','Three boulders, all the way to the bottom',360,`
  plates:[['c',...p.D],['c',...p.G],['e',...p.E,1],['g',...p.K,1],['h',...p.O,1]],doors:[['c',16,1,4],['e',8,6,8],['g',9,10,12],['h',7,14,16]],
  foes:[['leaf',3,4,9,4,1.2],['frost',22,8,27,8,1.4],['fire',26,12,29,12,1.4],['water',18,16,23,16,1.6]],
  tips:[[6.6,2,'Down you go'],[19,6.7,'Can ice carry it?'],[14,10.2,'Once more, together'],[14,14.2,'Only one of you\nlikes thorns']]})),
-sketch('Frozen Heart','Dig down through the ice',330,`
+sketch('Frozen Heart','Dig down through the ice',165,`
 ################################
 #..............................#
 #.f.......................y....#
@@ -688,7 +692,7 @@ sketch('Frozen Heart','Dig down through the ice',330,`
  plates:[['a',...p.A],['b',...p.S],['b',...p.E]],doors:[['b',9,6,8],['a',22,6,8],['h',9,14,16],['r',24,14,16]],torches:[['r',...p.K]],mills:[['h',...p.N,8]],
  foes:[['frost',11,8,16,8,1.3,{chase:true}],['leaf',26,8,28,8,1],['frost',3,12,8,12,1.3,{chase:true}],['fire',22,12,29,12,1.6],['frost',13,12,18,12,1.5,{chase:true}],['guard',10,16,11,16,.6]],
  tips:[[15.5,1.5,'Melt your way down'],[7,1.6,'Thin ice'],[18.5,6.6,'One waits, one goes'],[15.5,10.8,'Again, together'],[21,14,'Air first']]})),
-sketch('Vine Vaults','Leaves, vines and flowers',330,`
+sketch('Vine Vaults','Leaves, vines and flowers',165,`
 ################################
 #..............................#
 #.....a...............f........#
@@ -711,7 +715,7 @@ sketch('Vine Vaults','Leaves, vines and flowers',330,`
  plates:[['b',...p.G],['b',...p.K]],doors:[['b',15,1,4]],
  foes:[['fire',16,16,18,16,.8],['leaf',18,10,21,10,1.2],['frost',5,8,5,10,1],['leaf',8,3,8,4,1],['water',20,3,25,3,1.6]],
  tips:[[6.5,13.6,'Leaves wither.\nKeep moving'],[23.5,12.4,'Bloom, then bounce'],[12.6,7,'Dendro slips through,\nFire clears the way'],[2.6,2,'Leaf steps'],[13,2,'Help each other\npast the door'],[18.7,1.5,'Strike the slime\nfrom here']]})),
-sketch('Power Grid','Nine rooms, one circuit',360,`
+sketch('Power Grid','Nine rooms, one circuit',180,`
 ################################
 #.........#..........#......gQg#
 #...a.....#..........#......ggg#
@@ -734,7 +738,7 @@ sketch('Power Grid','Nine rooms, one circuit',360,`
  doors:[['a',10,14,16],['b',21,14,16],['d',21,3,5],['e',10,3,5],['f',10,9,11]],lifts:[['c',23,24,12,6]],movers:[[13,5,17,5,2,1.6]],
  foes:[['water',13,16,18,16,1.5],['guard',24,16,27,16,1.2],['leaf',27,5,29,5,1],['frost',15,3,15,5,1],['fire',5,5,7,5,1],['frost',12,11,19,11,1.4,{chase:true}]],
  tips:[[5.6,13.6,'Room by room,\ncoil by coil'],[24.5,13.6,'Blast the guard,\nthen leap up'],[27.3,7.6,'Metal again'],[26,1.5,'Chain it\nthrough the cage'],[15.5,1.5,'Two coils at once'],[4,7.6,'Stay charged']]})),
-sketch('Blackout','A spiral in the dark',360,`
+sketch('Blackout','A spiral in the dark',180,`
 ################################
 #..............................#
 #..............................#
@@ -756,7 +760,7 @@ sketch('Blackout','A spiral in the dark',360,`
  torches:[['k',...p.J],['q',...p.K],['q',...p.Q],['q',16,12]],lifts:[['m',1,2,17,9]],plates:[['m',...p.O],['m',...p.S]],doors:[['k',16,1,3],['q',12,10,12]],
  foes:[['frost',18,3,26,3,1.4],['fire',20,16,26,16,1.5],['guard',9,16,14,16,1.2],['leaf',7,8,10,8,1.1],['water',15,12,22,12,1.4]],
  tips:[[13.5,1.4,'A caged torch below.\nSwirl reaches it'],[22.5,1.6,'Hug the left wall\non the way down'],[21.5,14,'Melt'],[4.8,13.7,'One lifts, one rides'],[14.5,7.1,'Shields up'],[25,5.6,'Light every torch']]})),
-sketch('Clockwork','Nothing here stands still',360,`
+sketch('Clockwork','Nothing here stands still',180,`
 ################################
 #..............................#
 #..............................#
@@ -779,7 +783,7 @@ sketch('Clockwork','Nothing here stands still',360,`
  lifts:[['a',10,11,13,5],['b',20,21,13,5]],plates:[['a',...p.A],['b',...p.G]],
  foes:[['leaf',9,9,9,12,1.2],['fire',22,9,22,12,1.2],['frost',13,5,18,5,1.4],['fire',6,4,9,4,1],['frost',25,4,28,4,1.2]],
  tips:[[6.5,10,'Wait for it'],[15.5,8.6,'A partner lifts you\nfrom far away'],[27,6.6,'Up, then across'],[15.5,2.6,'Mind the gap']]})),
-sketch('Rising Fury','The poison is coming. Climb!',150,`
+sketch('Rising Fury','The poison is coming. Climb!',75,`
 ################################
 #..............................#
 #.........t..t......a..........#
@@ -800,7 +804,7 @@ sketch('Rising Fury','The poison is coming. Climb!',150,`
 ########LLLL####################`,p=>({flood:{wait:18,rate:4.2},
  foes:[['frost',14,14,17,14,1.2],['fire',25,8,18,8,1.4],['leaf',13,6,15,6,1],['frost',5,3,8,3,1.4],['leaf',23,3,23,1,1]],
  tips:[[5,13.8,'No time to rest'],[16,10.4,'Blast it'],[25.5,10.15,'Wind for one,\nvine for the other'],[11,1.6,'Electro runs across'],[17.3,1.9,'Shields up']]})),
-sketch('Storm Twins','Two kings, eight reactions',420,`
+sketch('Storm Twins','Two kings, eight reactions',210,`
 ################################
 #..............................#
 #..............................#
@@ -1085,8 +1089,9 @@ function runClock(c,W,size){
   const x=640-size*2.55;c.beginPath();c.arc(x,21,size*.4,0,TAU);paint(c,'#f7f3e8',INK,2.5);c.beginPath();c.moveTo(x,21-size*.25);c.lineTo(x,21);c.lineTo(x+size*.18,21);c.strokeStyle=INK;c.lineWidth=2.5;c.stroke();
   words(c,`${two(s/60|0)}:${two(s%60)}`,640-size*.55,22,size,tone);words(c,`/ ${L/60|0}:${two(L%60)}`,640+size*1.95,23,size*.68,'#cfc8ba');
 }
-// Stars used to stop at three. A best time within the limit already earned the fourth.
-function fourth(save){if(save.v==4)return false;LEVELS.forEach((L,i)=>{const o=save[i];if(o?.stars&&o.best<=L.limit)o.stars=Math.min(4,o.stars+1);});save.v=4;return true;}
+// Stars used to stop at three. A best time within the limit of that day (WAS, in seconds) already earned the fourth.
+const WAS=[120,150,180,180,180,180,200,120, 150,180,200,200,220,220,220,240,220,240,150,300, 300,330,330,330,360,330,330,360,360,360,150,420];
+function fourth(save){if(save.v==4)return false;LEVELS.forEach((L,i)=>{const o=save[i];if(o?.stars&&o.best<=WAS[i])o.stars=Math.min(4,o.stars+1);});save.v=4;return true;}
 function night(c,W,t,fx){
   nightCv??=Object.assign(document.createElement('canvas'),{width:640,height:360});const n=nightCv.getContext('2d');
   n.setTransform(.5,0,0,.5,0,0);n.globalCompositeOperation='source-over';n.clearRect(0,0,1280,720);n.fillStyle='rgba(8,7,16,.93)';n.fillRect(0,0,1280,720);n.globalCompositeOperation='destination-out';
@@ -1248,7 +1253,7 @@ function tickOnce(k){
   G.fx.step();if(G.shake>0)G.shake-=.6;
 }
 // ---------- Start page ----------
-const card=(L,i)=>{const o=save[i]||{},n=L.part3?i-PART3+1:L.part2?i-PART1+1:i+1;return `<li><canvas width="560" height="315" aria-hidden="true"></canvas><div><h3>${n}. ${L.name}</h3><span class="stars" role="img" aria-label="${o.stars||0} of 4 stars">${[1,2,3,4].map(k=>star(o.stars>=k)).join('')}</span></div><p>${L.about}</p><p class="times">Time limit ${clock(L.limit)}${o.best?`, best ${clock(o.best)}`:''}</p><div class="pick"><button data-n="${i}" aria-label="Play ${L.name}, time limit ${clock(L.limit)}">Play</button></div></li>`;};
+const card=(L,i)=>{const o=save[i]||{},n=L.part3?i-PART3+1:L.part2?i-PART1+1:i+1;return `<li><canvas width="560" height="315" aria-hidden="true"></canvas><div><h3>${n}. ${L.name}</h3><span class="stars" role="img" aria-label="${o.stars||0} of 4 stars">${[1,2,3,4].map(k=>star(o.stars>=k)).join('')}</span></div><p>${L.about}</p><p class="times">Time limit ${clock(L.limit)}${o.best?`, best ${clock(o.best)}`:''}</p><button class="card" data-n="${i}" aria-label="Play ${L.name}, time limit ${clock(L.limit)}"></button></li>`;};
 function cards(){
   const html=LEVELS.map(card);$('#levels').innerHTML=html.slice(0,PART1).join('');$('#levels2').innerHTML=html.slice(PART1,PART3).join('');$('#levels3').innerHTML=html.slice(PART3).join('');
   document.querySelectorAll('.levels canvas').forEach((c,i)=>{const W=new World(LEVELS[i]),x=c.getContext('2d');thumbs[i]??=paper(W,560);x.scale(560/1280,560/1280);drawWorld(x,W,1,thumbs[i],null,true);});
