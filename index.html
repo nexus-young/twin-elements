@@ -952,32 +952,78 @@ class RoomLink{
   send(s){this.room.presence({te:s}).catch(()=>{});}
   open(){} close(){}
 }
-// Link B, on any other website: a direct phone to phone connection, set up through the public PeerJS service.
-class DirectLink{
-  constructor(changed,failed){this.changed=changed;this.failed=failed;this.all=new Map();this.peer=null;}
-  get me(){return this.peer?.known;}   // kept while the line is down
-  peers(){return [...this.all].filter(([,c])=>c.s&&performance.now()-c.at<6000).map(([id,c])=>({id,s:c.s}));}
-  send(s){this.state=s={...s,z:this.z=(this.z||0)+1};for(const {conn} of this.all.values())if(conn.open)try{conn.send(s);}catch{}}
-  async open(code,host){
-    this.close();this.want=[code,host];
-    try{await (this.lib??=new Promise((ok,no)=>{const s=document.createElement('script');s.src=window.PEERJS_URL||'peerjs.min.js';s.onload=ok;s.onerror=()=>{this.lib=null;no();};document.head.append(s);}));}catch{return this.failed('Could not load the connection service. Check your internet.');}
-    if(this.want?.[0]!=code)return;
-    const id='twin-elements-'+code,P=this.peer=host?new Peer(id,window.PEER_OPTIONS):new Peer(window.PEER_OPTIONS);
-    const hook=conn=>{const e={conn,s:null,at:performance.now()};this.all.set(conn.peer,e);
-      conn.on('open',()=>{if(this.state)conn.send(this.state);});
-      conn.on('data',s=>{if(s&&typeof s=='object'&&!(s.z<e.s?.z)){e.s=s;e.at=performance.now();this.changed();}});
-      conn.on('close',()=>{if(this.all.get(conn.peer)==e)this.all.delete(conn.peer);this.changed();});};
-    let tried=-1e9;
-    const dial=()=>{if(host||this.peers().length||performance.now()-tried<12000)return;for(const {conn} of this.all.values())conn.close();this.all.clear();tried=performance.now();hook(P.connect(id,{serialization:'json'}));};
-    // phones cut the line whenever the page goes to the background, so keep checking that it is up
-    const check=this.check=()=>{if(this.peer!=P||document.hidden)return;if(P.destroyed)this.open(code,host);else if(P.disconnected){P.known?P.reconnect():this.open(code,host);}else if(P.open)dial();};
-    P.on('open',id=>{P.known=id;dial();});P.on('connection',hook);this.redial=setInterval(check,2500);
-    P.on('error',e=>{if(this.peer!=P)return;if(e.type=='peer-unavailable')tried=performance.now()-9000;else if(e.type=='browser-incompatible')this.failed('This browser cannot connect two phones.');});
+// Link B, on any other website. Two routes run side by side and each phone uses whichever message arrives first:
+// a direct phone to phone line (fast, but many phone networks block it) and a public message relay (works on any network).
+const RELAYS=window.RELAYS||['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+class Relay{   // the few parts of MQTT 3.1.1 that the game needs: connect, listen to one topic, send to another
+  constructor(url,hear,send,got,ready){Object.assign(this,{url,hear,out:send,got,ready,up:false,wait:1000});this.start();this.beat=setInterval(()=>{
+    if(this.up&&performance.now()-this.at>15000)this.start();else if(this.up)this.raw([0xc0,0]);},5000);}
+  raw(b){try{if(this.ws.readyState==1)this.ws.send(new Uint8Array(b));}catch{}}
+  static str(t){const b=[...new TextEncoder().encode(t)];return [b.length>>8,b.length&255,...b];}
+  static packet(type,body){let n=body.length;const head=[type];do{head.push((n&127)|(n>127?128:0));n>>=7;}while(n);return [...head,...body];}
+  start(){
+    clearTimeout(this.again);this.up=false;const old=this.ws;this.ws=null;try{old?.close();}catch{}
+    let ws;try{ws=this.ws=new WebSocket(this.url,'mqtt');}catch{return;}
+    ws.binaryType='arraybuffer';let buf=[];const id='te'+Math.random().toString(36).slice(2,14),{str,packet}=Relay;
+    const retry=()=>{if(this.ws!=ws)return;this.up=false;this.again=setTimeout(()=>this.start(),this.wait);this.wait=Math.min(15000,this.wait*2);};
+    const slow=setTimeout(()=>{if(this.ws==ws&&!this.up){retry();this.ws=null;ws.close();}},8000);
+    ws.onopen=()=>this.raw(packet(0x10,[...str('MQTT'),4,2,0,30,...str(id)]));ws.onclose=()=>{clearTimeout(slow);retry();};
+    ws.onmessage=({data})=>{
+      if(this.ws!=ws)return;this.at=performance.now();buf.push(...new Uint8Array(data));
+      for(;;){
+        let n=0,k=1,shift=0;for(;;k++){if(k>=buf.length)return;n|=(buf[k]&127)<<shift;shift+=7;if(buf[k]<128)break;}
+        if(buf.length<=k+n)return;const type=buf[0]>>4,body=buf.slice(k+1,k+1+n);buf=buf.slice(k+1+n);
+        if(type==2){if(body[1])return ws.close();this.raw(packet(0x82,[0,1,...str(this.hear),0]));}
+        else if(type==9){this.up=true;this.wait=1000;this.ready();}
+        else if(type==3){try{this.got(JSON.parse(new TextDecoder().decode(new Uint8Array(body.slice(2+(body[0]<<8|body[1]))))));}catch{}}
+      }
+    };
   }
-  close(){clearInterval(this.redial);const p=this.peer;this.peer=null;p?.destroy();this.want=null;this.all.clear();this.state=null;}
+  send(text){if(this.up)this.raw(Relay.packet(0x30,[...Relay.str(this.out),...new TextEncoder().encode(text)]));}
+  close(){clearInterval(this.beat);clearTimeout(this.again);const w=this.ws;this.ws=null;this.up=false;try{w?.close();}catch{}}
 }
+class DirectLink{
+  constructor(changed,failed){Object.assign(this,{changed,failed,all:new Map(),relays:[],peer:null,z:0,wired:-1e9,sent:-1e9});this.me=Math.random().toString(36).slice(2,12);}   // a fresh name each time the page loads
+  get up(){return this.relays.some(r=>r.up)||!!this.peer?.open;}
+  peers(){const now=performance.now();return [...this.all].filter(([,e])=>now-e.at<6000).map(([id,e])=>({id,s:e.s}));}
+  got(m,wire){
+    if(!m||typeof m!='object'||typeof m.f!='string'||m.f==this.me||!Number.isFinite(m.z))return;
+    if(wire)this.wired=performance.now();const e=this.all.get(m.f);if(e&&m.z<=e.s.z)return;
+    this.all.set(m.f,{s:m,at:performance.now()});this.changed();
+  }
+  send(s){
+    this.state={...s,f:this.me,z:this.z=Math.max(this.z+1,Date.now())};if(this.conn?.open)try{this.conn.send(this.state);}catch{}
+    // the relay carries everything when there is no direct line, and just a sign of life when there is
+    const key=JSON.stringify([s.c,s.w,s.r,s.m,s.e]),gap=performance.now()-this.wired<1500?1000:70,left=gap-(performance.now()-this.sent);
+    if(key!=this.key||left<=0){this.key=key;this.flush();}else this.timer??=setTimeout(()=>this.flush(),left);
+  }
+  flush(){clearTimeout(this.timer);this.timer=null;if(!this.state)return;this.sent=performance.now();const t=JSON.stringify(this.state);for(const r of this.relays)r.send(t);}
+  open(code,host){
+    this.close();this.want=[code,host];const [mine,theirs]=host?['h','g']:['g','h'],t='twin-elements-game/'+code+'/';
+    this.relays=RELAYS.map(u=>new Relay(u,t+mine,t+theirs,m=>this.got(m),()=>this.flush()));this.wire(code,host);
+  }
+  async wire(code,host){   // the direct line, set up through the public PeerJS service
+    clearInterval(this.redial);const old=this.peer;this.peer=this.conn=null;old?.destroy();const want=this.want;
+    try{await (this.lib??=new Promise((ok,no)=>{const s=document.createElement('script');s.src=window.PEERJS_URL||'peerjs.min.js';s.onload=ok;s.onerror=()=>{this.lib=null;no();};document.head.append(s);}));}catch{return;}
+    if(this.want!=want||this.peer)return;
+    const id='twin-elements-'+code;let P;try{P=this.peer=host?new Peer(id,window.PEER_OPTIONS):new Peer(window.PEER_OPTIONS);}catch{return;}
+    const hook=conn=>{conn.on('open',()=>{this.conn=conn;if(this.state)conn.send(this.state);});conn.on('data',m=>{this.conn=conn;this.got(m,true);});conn.on('close',()=>{if(this.conn==conn)this.conn=null;});};
+    let tried=-1e9,times=0,known=false;
+    const dial=()=>{const now=performance.now();if(host||now-this.wired<6000||now-tried<(times<4?12000:45000))return;times++;tried=now;this.trying?.close();hook(this.trying=P.connect(id,{serialization:'json'}));};
+    // phones cut the line whenever the page goes to the background, so keep checking that it is up
+    const check=()=>{if(this.peer!=P||document.hidden)return;if(P.destroyed)this.wire(code,host);else if(P.disconnected){known?P.reconnect():this.wire(code,host);}else if(P.open)dial();};
+    P.on('open',()=>{known=true;dial();});P.on('connection',hook);this.redial=setInterval(check,2500);
+    P.on('error',e=>{if(this.peer==P&&e.type=='peer-unavailable')tried=performance.now()-9000;});
+  }
+  wake(away){   // back from another app, such as after sending the link: old lines may look open but be dead
+    if(!this.want||away<1500)return;for(const r of this.relays){r.wait=1000;r.start();}
+    if(performance.now()-this.wired>3000)this.wire(...this.want);
+  }
+  close(){clearInterval(this.redial);clearTimeout(this.timer);this.timer=null;const p=this.peer;this.peer=this.conn=null;p?.destroy();for(const r of this.relays)r.close();this.relays=[];this.want=null;this.all.clear();this.state=null;this.wired=-1e9;}
+}
+{let gone=0;document.addEventListener('visibilitychange',()=>{if(document.hidden)gone=performance.now();else S.link?.wake?.(performance.now()-gone);});
+addEventListener('pageshow',e=>{if(e.persisted)S.link?.wake?.(1e9);});addEventListener('pagehide',()=>{if(S.link instanceof DirectLink&&S.code)S.link.send({});});}
 
-document.addEventListener('visibilitychange',()=>S.link?.check?.());
 const KEEP='twin-elements-mobile-seat';
 const S={link:null,code:null,host:false,role:null,
   w:null,          // host only: the one guest it plays with
@@ -1018,7 +1064,7 @@ function changed(){
   }
   S.mate=mate?.s||null;
   if(S.mate){settleRoles();if(okCmd(S.mate.m)&&newer(S.mate.m,S.cmd)){S.cmd={...S.mate.m,p:!!S.mate.m.p,t:!!S.mate.m.t};share();}Lock.hear(S.mate);}
-  const key=[!!S.mate,S.mate?.r,S.role,S.cmd.q,S.cmd.b,why].join();if(key!=S.key||!had!=!mate){S.key=key;S.why=why;show();}
+  const key=[!!S.mate,S.mate?.r,S.role,S.cmd.q,S.cmd.b,why,!!S.link.up].join();if(key!=S.key||!had!=!mate){S.key=key;S.why=why;show();}
 }
 function settleRoles(){if(S.role!=null&&S.mate.r===S.role&&!S.host){S.role=null;keepSeat();share();}}
 function pick(r){if(S.mate?.r===r)return;S.role=S.role===r?null:r;keepSeat();share();show();}
@@ -1137,7 +1183,7 @@ function lobbyUi(){
   $('#invite').hidden=!!m||!S.host;$('#url').value=inviteUrl();$('#claudeonly').hidden=!inClaude;$('#sharelink').hidden=inClaude||!navigator.share;
   document.querySelectorAll('.who button').forEach((b,i)=>{const mine=S.role===i,theirs=m?.r===i;b.disabled=theirs;b.setAttribute('aria-pressed',mine);b.querySelector('span').textContent=mine?'You':theirs?'Taken by your partner':'Tap to choose';b.classList.toggle('mine',mine);b.classList.toggle('theirs',theirs);});
   $('#say').textContent=m?(both?'Both ready!':S.role==null?'Your partner is here. Choose your character.':'Waiting for your partner to choose.')
-    :S.why=='full'?'This game already has two players.':S.host?'Choose your character while you wait for Player 2.':inClaude?'Looking for this game. Ask Player 1 to keep their page open.':'Looking for this game. Ask Player 1 to open their page again. If it takes long, put both phones on the same Wi-Fi.';
+    :S.why=='full'?'This game already has two players.':S.host?(inClaude||S.link.up?'Choose your character while you wait for Player 2. After sending the link, come back to this page.':'Connecting…'):inClaude?'Looking for this game. Ask Player 1 to keep their page open.':S.link.up?'Looking for this game. Ask Player 1 to go back to the game page and keep it open.':'Connecting…';
   $('#levelsgo').hidden=!both;
 }
 function menuCard(L,i){const o=save[i]||{},n=L.part2?i-PART1+1:i+1;return `<li><div><h3>${n}. ${L.name}</h3><span class="stars" role="img" aria-label="${o.stars||0} of 3 stars">${[1,2,3].map(k=>star(o.stars>=k)).join('')}</span></div><p>${L.about}${o.best?`. Best ${clock(o.best)}`:''}</p><div class="pick"><button data-n="${i}" aria-label="Play ${L.name} with no timer">No timer</button><button data-n="${i}" data-t="1" aria-label="Play ${L.name} timed, ${clock(L.limit)}">Timed ${clock(L.limit)}</button></div></li>`;}
