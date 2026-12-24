@@ -65,23 +65,24 @@ header{height:auto;min-height:min(100dvh,640px)}.mid{width:100%;min-height:min(1
 #url{width:100%;font:700 16px/1.2 inherit;font-family:inherit;padding:11px 12px;border-radius:10px;border:3px solid var(--ink);background:var(--pale);color:var(--ink);margin-bottom:10px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}claude-share{--claude-background:#ffd23f;--claude-color:#17151a;--claude-radius:12px;--claude-height:44px}
 main{padding-top:18px}
-#play{position:fixed;inset:0;background:#131217;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
-#stage{position:absolute;left:max(4px,(100vw - 128px - 100dvh*16/9)/2);top:50%;transform:translateY(-50%);width:min(100vw - 132px,100dvh*16/9)}
+#play{--g:clamp(104px,15vw,140px);--swap:94px;--jump:62px;position:fixed;inset:0;background:#131217;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
+#stage{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw - 2*var(--g),100dvh*16/9)}
 #game{width:100%;aspect-ratio:16/9;display:block}
-#tools{position:absolute;right:40px;top:6px;display:grid;gap:8px}#tools button{width:46px;height:46px;min-height:0;padding:0;display:grid;place-items:center;border-width:2px;box-shadow:none;background:#d9d3c4e6}
+#tools{position:absolute;right:calc(var(--g)/2 - 23px);top:6px;display:grid;gap:8px}#tools button{width:46px;height:46px;min-height:0;padding:0;display:grid;place-items:center;border-width:2px;box-shadow:none;background:#d9d3c4e6}
 #tools svg{width:24px;height:24px;fill:none;stroke:var(--ink);stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}#mute .x{display:none}#mute.off .x{display:inline}#mute.off .w{display:none}
-#stick{position:absolute;left:84px;top:calc(100% - 84px);width:116px;height:116px;margin:-58px 0 0 -58px;border-radius:50%;background:#ffffff1c;border:3px solid #ffffff66;opacity:.45;pointer-events:none}
-#stick.live{opacity:1}#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:#f4f1e8d9;border:3px solid var(--ink)}
-#swap{position:absolute;right:7px;bottom:10px;width:112px;height:112px;padding:0;border:0;border-radius:50%;background:none;box-shadow:none;touch-action:none;opacity:.92}#swap canvas{width:100%;height:100%;display:block;pointer-events:none}#swap:active{transform:scale(.92)}#swap::before{content:"";position:absolute;inset:-14px;border-radius:50%}
+#stick{position:absolute;left:calc(var(--g)/2);top:calc(100% - 66px);width:100px;height:100px;margin:-50px 0 0 -50px;border-radius:50%;background:#ffffff1c;border:3px solid #ffffff66;opacity:.7;pointer-events:none}
+#stick.live{opacity:1}#knob{position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px;border-radius:50%;background:#f4f1e8d9;border:3px solid var(--ink)}
+#swap{position:absolute;right:calc((var(--g) - var(--swap))/2);bottom:10px;width:var(--swap);height:var(--swap);padding:0;border:0;border-radius:50%;background:none;box-shadow:none;touch-action:none;opacity:.92}#swap canvas{width:100%;height:100%;display:block;pointer-events:none}#swap:active{transform:scale(.92)}#swap::before{content:"";position:absolute;inset:-5px;border-radius:50%}
+#jump{position:absolute;right:calc((var(--g) - var(--jump))/2);bottom:calc(10px + var(--swap) + 8px);width:var(--jump);height:var(--jump);min-height:0;padding:0;border-radius:50%;box-shadow:none;display:grid;place-items:center;touch-action:none;background:#d9d3c4e6}#jump:active{transform:scale(.92)}#jump svg{width:34px;height:34px;fill:none;stroke:var(--ink);stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
 #swapname{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #tips{display:none}
 #box{position:absolute;overflow:auto;padding:8px}#box section{padding:18px 20px}
-@media(max-height:340px){#tools button{width:40px;height:40px}#tools{gap:5px}#swap{width:104px;height:104px}}
+@media(max-height:350px) and (orientation:landscape){#tools{right:auto;left:calc(var(--g)/2 - 20px);gap:5px}#tools button{width:40px;height:40px}}
 @media(max-height:480px){#box section{padding:10px 18px}#box h2{font-size:27px;margin-bottom:2px}#box p{margin:3px 0}.stars.big svg{width:38px;height:38px}#boxbtn{margin-top:8px}}
 @media(orientation:portrait){
 #stage{left:0;top:62px;transform:none;width:100vw}#tools{left:8px;right:8px;top:8px;grid-auto-flow:column;justify-content:end}
-#tips{display:block;position:absolute;top:calc(62px + 56.25vw + 8px);left:0;right:0;margin:0;padding:0 16px 0 32px;font-size:15px;line-height:1.35;color:#d8d3c8;max-height:calc(100dvh - 62px - 56.25vw - 250px);overflow:hidden}
-#swap{width:132px;height:132px;right:22px;bottom:56px}#stick{left:104px;top:calc(100% - 122px)}
+#tips{display:block;position:absolute;top:calc(62px + 56.25vw + 8px);left:0;right:0;margin:0;padding:0 16px 0 32px;font-size:15px;line-height:1.35;color:#d8d3c8;max-height:calc(100dvh - 62px - 56.25vw - 262px);overflow:hidden}
+#play{--swap:112px;--jump:72px}#swap{right:26px;bottom:44px}#jump{right:46px;bottom:calc(44px + var(--swap) + 10px)}#stick{left:104px;top:calc(100% - 104px)}
 }
 @media(max-width:760px){.two canvas{height:210px}}
 @media(orientation:landscape) and (max-height:480px){header,.mid{min-height:100dvh}.mid{padding-bottom:20px}#lobby{padding-top:8px}.who canvas{height:34vh}.who{margin:8px 0}}
@@ -123,7 +124,7 @@ main{padding-top:18px}
 <div class="two"><canvas id="crew" role="img" aria-label="The new forms: Dendro, Electro Fire Boy, Electro Water Girl and Cryo"></canvas><div><h2>Part 2</h2><p>Twelve harder levels with moving enemies. The element button now cycles three forms: Fire, Earth, Dendro or Water, Air, Cryo.</p><p><b>Turn Electro:</b> stand side by side and both double tap the element button at the same time. It lasts 10 seconds. One more tap drops you back to Fire or Water early.</p></div></div>
 <ol id="levels2" class="levels"></ol></main></div>
 <div id="play" hidden><div id="stage"><canvas id="game" role="img" aria-label="Game board"></canvas></div><ul id="tips"></ul>
-<div id="stick" aria-hidden="true"><div id="knob"></div></div><button id="swap"><canvas width="240" height="240"></canvas></button><span id="swapname" aria-live="polite"></span>
+<div id="stick" aria-hidden="true"><div id="knob"></div></div><button id="jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11.500L12 5l6.500 6.500"/></svg></button><button id="swap"><canvas width="240" height="240"></canvas></button><span id="swapname" aria-live="polite"></span>
 <div id="tools"><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button><button id="restart" aria-label="Restart level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg></button><button id="mute" aria-pressed="true" aria-label="Sound on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="w" d="M16.500 9a4 4 0 0 1 0 6"/><path class="x" d="M17 9.500l5 5M22 9.500l-5 5"/></svg></button></div>
 <div id="box" role="dialog" aria-modal="true" hidden><section><h2></h2><div id="boxbody"></div><div id="boxbtn"></div></section></div></div>
 <script id="sim">
@@ -422,7 +423,7 @@ const LEVELS=[
  tiles:[['L',8,17,9,17],['W',14,17,15,17],['T',20,17,23,17],['#',1,12,30,12],...upRight(17),['W',18,12,20,12],['L',11,12,13,12],['#',1,7,30,7],...upLeft(12),['T',11,7,14,7],['#',19,5,21,6]],
  gems:[['fire',8,15],['water',14,15],['earth',21,15],['fire',12,10],['water',19,10],['earth',12,5],['air',20,3]],
  start:[[2,16],[4,16]],exits:[[26,6],[28,6]],
- tips:[[8.9,14.1,'Fire walks on lava'],[15,14.1,'Water walks on water'],[22,14.1,'Earth walks on thorns.\nAir: hold the stick up'],[4,13.5,'Push the stick up to jump.\nTap the round button\nto change element']]},
+ tips:[[8.9,14.1,'Fire walks on lava'],[15,14.1,'Water walks on water'],[22,14.1,'Earth walks on thorns.\nAir: hold jump to glide'],[4,13.5,'Tap the arrow to jump.\nTap the big button\nto change element']]},
 {name:'Overgrown Ruins',about:'Burn, douse and grow',limit:150,
  tiles:[['v',8,13,8,16],['F',13,13,13,16],['#',1,12,30,12],['.',16,12,20,12],['v',24,13,24,16],
   ['v',11,8,11,11],['L',5,12,8,12],['F',23,8,23,11],['#',1,7,30,7],...upRight(12),['#',14,3,15,6],['v',9,1,9,6]],
@@ -1030,10 +1031,14 @@ const WHO=[0,1].map(i=>({get x(){return G.W?.players[i].x??0;},get y(){return G.
 const cv=$('#game'),cx=cv.getContext('2d');let layer=null,maxW=1600;
 
 // ---------- Floating joystick and element button ----------
-const pad={left:false,right:false,up:false,down:false,swap:false},stick={id:null,x:0,y:0},STICK_R=46;
+const pad={left:false,right:false,up:false,down:false,swap:false,jump:false},stick={id:null,x:0,y:0},STICK_R=46;
 const zone=$('#play'),base=$('#stick'),knob=$('#knob');
-const place=(x,y,dx,dy)=>{base.style.left=x+'px';base.style.top=y+'px';knob.style.transform=`translate(${dx}px,${dy}px)`;};
-function drop(){stick.id=null;pad.left=pad.right=pad.up=pad.down=false;base.classList.remove('live');base.style.left=base.style.top='';knob.style.transform='';}
+// the stick is drawn in its own space beside or below the board, wherever the thumb lands
+const place=(x,y,dx,dy)=>{
+  const s=$('#stage').getBoundingClientRect(),h=base.offsetWidth/2+2,tall=innerHeight>innerWidth;
+  x=Math.max(h,Math.min(tall?innerWidth*.62-h:s.left-h,x));y=Math.max(tall?s.bottom+h:h,Math.min(innerHeight-h,y));
+  base.style.left=x+'px';base.style.top=y+'px';knob.style.transform=`translate(${dx}px,${dy}px)`;};
+function drop(){stick.id=null;pad.left=pad.right=pad.up=pad.down=pad.jump=false;base.classList.remove('live');base.style.left=base.style.top='';knob.style.transform='';}
 function steer(e){
   let dx=e.clientX-stick.x,dy=e.clientY-stick.y;const d=Math.hypot(dx,dy);
   if(d>STICK_R){const k=1-STICK_R/d;stick.x+=dx*k;stick.y+=dy*k;dx-=dx*k;dy-=dy*k;}   // the stick follows a thumb that drifts
@@ -1045,15 +1050,18 @@ zone.addEventListener('pointerdown',e=>{
   stick.id=e.pointerId;stick.x=e.clientX;stick.y=e.clientY;base.classList.add('live');place(stick.x,stick.y,0,0);try{zone.setPointerCapture(e.pointerId);}catch{}
 });
 zone.addEventListener('pointermove',e=>{if(e.pointerId==stick.id)steer(e);});
-for(const t of ['pointerup','pointercancel','lostpointercapture'])zone.addEventListener(t,e=>{if(e.pointerId==stick.id)drop();});
+for(const t of ['pointerup','pointercancel','lostpointercapture'])zone.addEventListener(t,e=>{if(e.pointerId==stick.id){const j=pad.jump;drop();pad.jump=j;}});
 zone.addEventListener('touchstart',e=>{if(!e.target.closest('button,#box'))e.preventDefault();},{passive:false});
 document.addEventListener('contextmenu',e=>{if(G.state=='play')e.preventDefault();});
 $('#swap').addEventListener('pointerdown',e=>{e.preventDefault();pad.swap=true;try{navigator.vibrate?.(12);}catch{}});
+let relift=false;   // lets the button jump while the stick is still held up
+$('#jump').addEventListener('pointerdown',e=>{e.preventDefault();relift=pad.up;pad.jump=true;try{e.currentTarget.setPointerCapture(e.pointerId);}catch{}});
+for(const t of ['pointerup','pointercancel','lostpointercapture'])$('#jump').addEventListener(t,()=>{pad.jump=false;});
 // a keyboard works too, for anyone who joins from a computer
 const held=new Set(),ACT={KeyW:'up',ArrowUp:'up',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyS:'down',ArrowDown:'down'};
 addEventListener('keydown',e=>{if(G.state!='play'||e.ctrlKey||e.metaKey||e.altKey)return;if(e.code in ACT){held.add(e.code);e.preventDefault();}else if((e.code=='KeyE'||e.code=='Slash')&&!e.repeat){pad.swap=true;e.preventDefault();}});
 addEventListener('keyup',e=>held.delete(e.code));addEventListener('blur',()=>{held.clear();drop();});
-function read(){const k={...pad};for(const c of held)k[ACT[c]]=true;pad.swap=false;return k;}
+function read(){const k={...pad};for(const c of held)k[ACT[c]]=true;if(k.jump)k.up=true;if(relift)k.up=relift=false;pad.swap=false;return k;}
 
 // ---------- Which screen to show ----------
 const TAG=['fire','water'];
