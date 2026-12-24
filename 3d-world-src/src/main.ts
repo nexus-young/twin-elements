@@ -108,7 +108,7 @@ async function start(): Promise<void> {
     panel(null); document.body.classList.toggle('split', mode === 'split');
     $('#divider').hidden = mode !== 'split'; $('#t-hero').hidden = mode !== 'solo';
     playing(true); face0(); share();
-    game.draw(0); $('#loading').hidden = true; busy = false; last = performance.now();
+    game.draw(1 / 60); $('#loading').hidden = true; busy = false; last = performance.now();
     hud.toast(phone && innerHeight > innerWidth ? 'Turn your phone sideways for a wider view' : game.run ? 'Hold your burst beside a pillar of the same element' : game.adventure.level.name, game.run ? 4 : 3);
     if (!phone && mode === 'solo') setTimeout(() => { if (run === visit && !away()) hud.toast('Press Tab to play as the other hero', 3); }, game.run ? 4400 : 3400);
     hear();
@@ -208,6 +208,9 @@ async function start(): Promise<void> {
       } catch { /* the phone may refuse to turn */ }
     });
   }
+
+  // home/account.js found newer progress for this player, or the player started from the beginning.
+  addEventListener('twin-save', (e) => { e.preventDefault(); store.reload(); keyboard.bindings = store.data.bindings; sound.on = store.data.sound; showSound(); if (!$('#levels').hidden) drawLevels(); });
 
   // Any press lets the sound start, also when the other device began the game.
   for (const n of ['pointerdown', 'keydown']) addEventListener(n, () => sound.wake(), { capture: true });

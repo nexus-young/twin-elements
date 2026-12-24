@@ -146,7 +146,7 @@ const groups = {
     check('2D: an old save still shows', await p.locator('#levels li').first().locator('.stars .on').count() === 3);
     check('2D: 8 + 12 + 12 levels', await p.locator('#levels li').count() === 8 && await p.locator('#levels2 li').count() === 12 && await p.locator('#levels3 li').count() === 12);
     check('2D: starts at the levels, with two devices in the top right corner', await p.evaluate(() => { const a = document.querySelector('.other a').getBoundingClientRect(), h = document.querySelector('main h2').getBoundingClientRect(); return innerWidth - a.right < 20 && a.top < 20 && a.bottom < h.top && h.top < 160 && document.documentElement.scrollWidth <= innerWidth; }));
-    await p.locator('#levels .pick button').first().click(); check('2D: Home is hidden during play', !await p.locator('#gohome').isVisible());
+    await p.locator('#levels .card').first().click(); check('2D: Home is hidden during play', !await p.locator('#gohome').isVisible());
     const at = () => p.evaluate(() => G.W.players.map((q) => q.x)), before = await at();
     await p.keyboard.down('d'); await p.keyboard.down('ArrowRight'); await p.waitForTimeout(400); await p.keyboard.up('d'); await p.keyboard.up('ArrowRight');
     const after = await at(); check('2D: both players move together', after[0] > before[0] + 5 && after[1] > before[1] + 5);
@@ -155,7 +155,7 @@ const groups = {
     // Finish a level through the game's own rules, then check what it saved.
     await p.evaluate(() => { play(2); G.W.time = 600; G.W.won = true; }); await p.waitForTimeout(1300);
     const save = await p.evaluate(() => JSON.parse(localStorage.getItem('twin-elements-v1')));
-    check('2D: four stars to earn, and one Play button on each level', await p.locator('#levels li').first().locator('.stars').getAttribute('aria-label') === '3 of 4 stars' && await p.locator('#levels .pick button').count() === 8);
+    check('2D: four stars to earn, and a card to press on each level', await p.locator('#levels li').first().locator('.stars').getAttribute('aria-label') === '3 of 4 stars' && await p.locator('#levels .card').count() === 8);
     check('2D: a new result is saved next to the old ones', save[2]?.stars > 0 && save[2].best > 0 && save[0].stars === 3 && save[4].best === 61.5, JSON.stringify(save));
     await p.goto(SITE + '3d-world/?test'); await ready(p);
     await play(p); await p.evaluate(() => { game.run.wake(game.run.pillars[0]); game.run.left = 0.01; game.step(); }); await p.waitForSelector('#results:visible');
@@ -205,6 +205,49 @@ const groups = {
     await win(); check('levels: the upgrade is used up after the level', await p.evaluate(() => store.data.progress.upgrades.heart === 0)); await p.click('#next'); await p.waitForFunction(() => game.adventure?.level.id === 'volcano'); await win();
     check('levels: after the last one there is no Next', !await p.isVisible('#next') && /Ember crown/.test(await p.innerText('#resultpower'))); await p.click('#tolevels'); check('levels: all three are done', await p.locator('#cards .done').count() === 3); await shot(p, 'level-all-done');
     check('levels: no errors', !p.errors.length, p.errors.join()); await p.context().close();
+  },
+  async 'account: usernames and saved progress'() {
+    // SAVES=http://127.0.0.1:9100 plays against Firebase's own emulator. Otherwise a stand-in answers the way Firebase does.
+    const db = new Map(), real = process.env.SAVES, etag = (v) => (v ? `e${v.length}-${[...v].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)}` : 'null_etag'); let down = false;
+    const device = async (path = '', options = DESK) => {
+      const { defaultBrowserType: _, ...rest } = options, context = await browser.newContext(rest);
+      await context.addInitScript(([url, q]) => { window.TWIN_DB = url; window.TWIN_DB_QUERY = q; }, real ? [real, '?ns=t'] : ['https://saves.test', '']);
+      await context.route(real ? `${real}/**` : 'https://saves.test/**', async (route) => {
+        if (down) return route.abort(); if (real) return route.continue();
+        const q = route.request(), name = q.url().match(/players\/([^.]+)\.json/)[1], h = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': 'ETag', 'content-type': 'application/json' };
+        if (q.method() === 'OPTIONS') return route.fulfill({ status: 200, headers: h });
+        const ok = q.method() !== 'PUT' || q.headers()['if-match'] === etag(db.get(name)); if (q.method() === 'PUT' && ok) db.set(name, q.postData());
+        return route.fulfill({ status: ok ? 200 : 412, headers: { ...h, etag: etag(db.get(name)) }, body: db.get(name) ?? 'null' });
+      });
+      const page = await context.newPage(); page.setDefaultTimeout(12000); page.errors = []; page.on('pageerror', (e) => page.errors.push(e.message)); await page.goto(SITE + path); return page;
+    };
+    const name = `Ember_${Date.now() % 1e6}`, two = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('twin-elements-v1') ?? '{}')), three = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('twin-elements-3d:save-v1') ?? '{}'));
+    const press = async (p, id, text) => { if (!await p.isVisible('#progress')) await p.click('#account'); if (text !== undefined) await p.fill('#username', text); await p.click(id); await p.waitForFunction(() => !/One moment/.test(document.querySelector('#note').textContent)); return p.innerText('#note'); };
+    const synced = (p) => p.evaluate(async () => { await TwinAccount.sync(true); return TwinAccount.news(); });
+
+    const a = await device(); await a.evaluate(() => { localStorage.setItem('twin-elements-v1', '{"v":4,"0":{"stars":3,"best":40}}'); localStorage.setItem('twin-elements-3d:save-v1', JSON.stringify({ sound: false, pillars: 6, progress: { levels: { forest: { done: true, best: 200, gems: [] } }, lots: [[33, Date.now()]], coins: 47, upgrades: {}, powers: ['finisher'] } })); });
+    await a.click('#account'); await shot(a, 'account-out'); check('account: a bad name is refused', /3 to 20/.test(await press(a, '#create', 'a b')));
+    check('account: an unknown name says so', /no username/.test(await press(a, '#login', name))); check('account: a username is made', /Hello/.test(await press(a, '#create', name)) && await a.innerText('#account') === name); await shot(a, 'account-in');
+    const b = await device(); check('account: another case is another name', /no username/.test(await press(b, '#login', name.toLowerCase()))); check('account: a taken name is refused', /taken/.test(await press(b, '#create', name)));
+    check('account: the same name brings everything to another device', /Hello/.test(await press(b, '#login', name)) && (await two(b))[0].stars === 3 && (await three(b)).progress.coins === 47 && (await three(b)).progress.lots[0][0] === 33 && (await three(b)).pillars === 6);
+    await b.goto(SITE + '3d-world/?test'); await ready(b); await b.click('#play'); check('account: 3D World shows the saved gems, coins and levels', await b.innerText('#purse') === '33' && await b.innerText('#purseCoins') === '47' && await b.isEnabled('[data-level=temple]'));
+    await b.click('#swap1'); await b.waitForFunction(() => !TwinAccount.news(), null, { timeout: 15000 });
+    // Both devices win something before they hear from each other.
+    await a.goto(SITE + 'desktop.html'); await a.waitForTimeout(500); check('account: spending on one device reaches the other', (await synced(a)) === false && (await three(a)).progress.coins === 37);
+    down = true; await a.evaluate(() => { play(1); G.W.time = 600; G.W.won = true; }); await a.waitForTimeout(1300); await a.evaluate(() => TwinAccount.sync()); check('account: without a line, progress stays in the browser', (await two(a))[1]?.stars > 0 && await a.evaluate(() => TwinAccount.news()));
+    down = false; await b.evaluate(() => { store.data.pillars = 11; store.save(); }); await synced(b); await synced(a); await synced(b);
+    check('account: progress made apart is added up', (await two(b))[1]?.stars > 0 && (await two(b))[0].stars === 3 && (await three(a)).pillars === 11, JSON.stringify([await two(b), (await three(a)).pillars]));
+    await b.evaluate(() => { store.data.progress.coins += 5; store.save(); }); await b.goto('about:blank'); await a.waitForTimeout(600); await a.goto(SITE); await a.waitForFunction(() => JSON.parse(localStorage.getItem('twin-elements-3d:save-v1')).progress.coins === 42, null, { timeout: 9000 }).then(() => check('account: the last coins are sent while the page closes', true), async () => { console.log('note: not sent on closing, so checking the next visit'); await b.goto(SITE); await synced(b); check('account: the last coins are sent on the next visit', !await synced(a) && (await three(a)).progress.coins === 42); });
+    // Starting over, on every device.
+    await a.goto(SITE); await b.goto(SITE + '3d-world/?test'); await ready(b); await b.click('#play'); await a.click('#account'); await a.click('#restart3'); check('account: restarting asks first', await a.isVisible('#sure') && (await three(a)).progress.coins === 42); await shot(a, 'account-sure');
+    await a.click('#no'); check('account: and can be called off', await a.isHidden('#sure') && (await three(a)).progress.coins === 42);
+    await a.click('#restart3'); check('account: 3D World is restarted', /beginning/.test(await press(a, '#yes')) && !(await three(a)).progress && (await three(a)).sound === false && (await two(a))[0].stars === 3);
+    await synced(b); check('account: on the other device too, while it is open', await b.innerText('#purseCoins') === '0' && await b.isDisabled('[data-level=temple]') && (await two(b))[0].stars === 3);
+    await a.click('#restart2'); await press(a, '#yes'); await b.goto(SITE + 'desktop.html'); await b.waitForFunction(() => !document.querySelector('.stars .on'), null, { timeout: 9000 }); check('account: Challenges is restarted everywhere', !(await two(a))[0] && !(await two(b))[0]);
+    check('account: logging out leaves nothing behind', /logged out/.test(await press(a, '#logout')) && await a.innerText('#account') === 'Log in' && !(await three(a)).pillars); await b.goto(SITE); await b.evaluate(() => TwinAccount.logout());
+    check('account: no errors', !a.errors.length && !b.errors.length, [...a.errors, ...b.errors].join());
+    const c = await device('', PHONE); await c.click('#account'); await shot(c, 'account-phone'); const d = await device('', TALL); await shot(d, 'account-tall-home'); await d.click('#account'); await shot(d, 'account-tall'); for (const p of [c, d]) check('account: the window fits on a phone', await p.evaluate(() => { const r = document.querySelector('#progress').getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
+    for (const p of [a, b, c, d]) await p.context().close();
   },
   async 'single player on a computer'() {
     const p = await open(DESK, '3d-world/?test'); await ready(p); await p.evaluate(() => game.draw(0.1)); await shot(p, 'front');

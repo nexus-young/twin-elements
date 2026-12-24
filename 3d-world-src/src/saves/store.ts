@@ -23,6 +23,9 @@ export class Store {
 
   constructor(private shelf: Shelf | null = browserShelf()) { this.data = this.load(); }
 
+  /** Reads the save again, after the login brought in another one. */
+  reload(): void { Object.assign(this.data, this.load()); }
+
   private load(): SaveData {
     const data = fresh();
     try {

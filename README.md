@@ -47,6 +47,14 @@ Where things live in `src/`:
 
 `node e2e/pictures.mjs` takes the pictures on the level cards again after a level has changed its look. Build before and after.
 
+## Usernames and saved progress
+
+`home/account.js` runs on every page. Both games keep saving in the browser as before (`twin-elements-v1` and `twin-elements-3d:save-v1`), and this file copies those saves to a Firebase Realtime Database under the player's username, through its REST interface. Usernames are case sensitive and have no password. Nothing is sent until a player uses a username.
+
+- The rules of the database are in `home/database-rules.json`: single usernames can be read and written, but nobody can list or delete them.
+- Two devices that both made progress are merged: stars, levels, records and powers add up, and spendable things come from the device that changed them last. A restart counts for every device.
+- `node e2e/run.mjs account:` checks it with a stand-in. `SAVES=http://127.0.0.1:9100 node e2e/run.mjs account:` uses the Firebase emulator, with the rules loaded for the namespace `t`.
+
 ## Licences
 
 `peerjs.min.js` is [PeerJS](https://peerjs.com) (MIT, see `peerjs.LICENSE.txt`), which connects the two phones. The 3D game uses three.js (MIT) and Rapier (Apache 2.0). The typeface is Baloo 2 (SIL Open Font License, see `home/baloo-2.LICENSE.txt`).

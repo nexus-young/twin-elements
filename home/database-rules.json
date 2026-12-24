@@ -1,0 +1,16 @@
+{
+  "rules": {
+    "players": {
+      "$name": {
+        ".read": true,
+        ".write": "newData.exists()",
+        ".validate": "$name.matches(/^[A-Za-z0-9_-]{3,20}$/) && newData.hasChildren(['n', 'at'])",
+        "a": { ".validate": "newData.isString() && newData.val().length < 20000" },
+        "b": { ".validate": "newData.isString() && newData.val().length < 60000" },
+        "n": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+        "at": { ".validate": "newData.isNumber()" },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}

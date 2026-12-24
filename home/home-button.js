@@ -1,4 +1,4 @@
-// Adds a way back to the homepage to both versions of the 2D game. It reads nothing from the game and changes nothing in it.
+// Adds a way back to the homepage to both versions of the 2D game. It reads nothing from the game and changes nothing in it, and it brings in account.js, which looks after the saves.
 // It shows on the game's own menus and whenever play is paused, never over a level being played.
 {
   const link = document.createElement('a'), style = document.createElement('style');
@@ -12,4 +12,6 @@ body:has(#play:not([hidden])) #gohome{position:fixed}
 body:has(#play:not([hidden]) #box[hidden]) #gohome{display:none}`;
   document.head.append(style);
   document.body.prepend(link);
+  // Keeps the progress of a player who logged in on the homepage.
+  const saves = document.createElement('script'); saves.src = 'home/account.js'; document.body.append(saves);
 }
