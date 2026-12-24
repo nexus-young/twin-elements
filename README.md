@@ -3,7 +3,7 @@
 A co-op game for two, with two ways to play:
 
 - **Challenges**: the original 2D puzzle game, 20 temple levels. On a computer you share one keyboard. On phones, one player starts a game and sends the link, and the other opens it to join.
-- **Battle Royale**: a 3D co-op adventure in three levels (Enchanted Forest, Crystal Temple, Volcanic Sanctuary) with monsters, element reactions, puzzles, bosses, gems and upgrades, plus a quiet island to explore. Play alone (one hero, the other follows and helps), on one keyboard, or on two devices joined by a link or a code.
+- **3D World**: a 3D co-op adventure in three levels (Enchanted Forest, Crystal Temple, Volcanic Sanctuary) with monsters, element reactions, puzzles, bosses, gems and upgrades, plus Seven Shrines, a three minute challenge on an island. Play alone (one hero, the other follows and helps), on one keyboard, or on two devices joined by a link or a code.
 
 Play: https://nexus-young.github.io/twin-elements/
 
@@ -14,22 +14,22 @@ Play: https://nexus-young.github.io/twin-elements/
 | `index.html`, `home/` | Homepage. Invite links (`#join-...`) go straight on to `phones.html`. |
 | `desktop.html` | Challenges on one keyboard |
 | `phones.html` | Challenges on two phones (this was `index.html` before the homepage) |
-| `battle-royale/` | Battle Royale, built from `battle-royale-src/`. Don't edit by hand. |
+| `3d-world/` | 3D World, built from `3d-world-src/`. Don't edit by hand. |
 
-The branch `backup/original-2d` holds the site as it was before Battle Royale.
+The branch `backup/original-2d` holds the site as it was before 3D World.
 
-Saves never mix: Challenges uses the browser storage key `twin-elements-v1`, Battle Royale uses `twin-elements-3d:save-v1`.
+Saves never mix: Challenges uses the browser storage key `twin-elements-v1`, 3D World uses `twin-elements-3d:save-v1`.
 
-## Working on Battle Royale
+## Working on 3D World
 
 Needs Node 22 or newer.
 
 ```
-cd battle-royale-src
+cd 3d-world-src
 npm install
 npm run dev      # play while editing
 npm test         # rules, controls, movement, and test players that finish every level
-npm run build    # type check, then write ../battle-royale
+npm run build    # type check, then write ../3d-world
 npm run e2e      # plays the built site in Chrome; add a word to run one group, e.g. npm run e2e touch
 npm run sculpt   # rebuild the heroes after changing tools/forms.ts
 ```
@@ -41,7 +41,7 @@ Where things live in `src/`:
 - `combat`: elements, attacks, dangers, and `reactions.ts` with the seven reactions. Their pairs and numbers are those of the 2D game, and `tests/reactions.test.ts` reads `desktop.html` and fails if they differ.
 - `monsters/kinds.ts`: every monster and boss as data (health, patterns, phases, shields).
 - `puzzles/parts.ts`: plates, crystals, torches, coils, doors, bridges, lifts and blocks.
-- `adventure`: one visit to a level, its goals, and `upgrades.ts` with progress and the shop.
+- `adventure`: one visit to a level: its goals, the five shared hearts and Water Girl's healing. `shrineRun.ts` is the pillar challenge on the island, and `upgrades.ts` has progress and the shop.
 - `net`: two devices. Player 1's device runs the monsters and puzzles, and each device decides what hits its own hero.
 - `characters`, `cameras`, `controls`, `gems`, `world`, `saves`, `audio`, `ui`.
 

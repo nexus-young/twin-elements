@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Twin Elements: 3D World</title>
+<meta name="description" content="A 3D co-op adventure with Fire Boy and Water Girl: elements, reactions, monsters and bosses.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#7cc7ee">
+<link rel="icon" href="../icon-64.png?v=2" sizes="64x64" type="image/png" >
+<link rel="apple-touch-icon" href="../icon-180.png?v=2" >
+  <script type="module" crossorigin src="./assets/index-K-jAAa63.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CcldkKOE.css">
+</head>
+<body>
+<canvas id="view" aria-label="The island"></canvas>
+
+<div id="hud">
+  <a id="home" class="pill" href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 11.500 12 4l8.500 7.500M6 10v9.500h4.500V14h3v5.500H18V10"/></svg><span>Home</span></a>
+  <div id="top">
+    <div id="hearts" role="img" hidden></div>
+    <div id="goal" hidden><b id="goaltext" role="status"></b><span id="goalmore"></span></div>
+    <div id="boss" hidden><div class="line"><b id="bossname"></b><span id="bossneeds" hidden></span></div><div class="bar" role="meter" aria-label="Boss health" aria-valuemin="0" aria-valuemax="100"><i></i></div></div>
+    <p id="sign" hidden></p>
+    <p id="toast" role="status"></p>
+  </div>
+  <div id="tools" hidden>
+    <button id="full" class="pill round" aria-label="Full screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <button id="pause" class="pill round" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.500 5v14M15.500 5v14"/></svg></button>
+  </div>
+  <section class="hero" id="hero0" hidden aria-label="Fire Boy"></section>
+  <section class="hero" id="hero1" hidden aria-label="Water Girl"></section>
+  <i id="divider" hidden></i>
+  <i class="hurt" id="hurt0"></i><i class="hurt" id="hurt1"></i>
+</div>
+
+<div id="pad" hidden>
+  <div id="stick" aria-hidden="true"><div class="knob"></div></div>
+  <button id="t-hero" aria-label="Change hero"><canvas width="96" height="96"></canvas></button>
+  <button id="t-attack" aria-label="Attack"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l3.500-3.500M6 14.500l3.500 3.500M8 16l11-12-.500 4.500L10.500 17"/></svg></button>
+  <button id="t-burst" aria-label="Hold for a burst"><svg class="charge" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" pathLength="1"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.700 5.700l2.800 2.800M15.500 15.500l2.800 2.800M18.300 5.700l-2.800 2.800M8.500 15.500l-2.800 2.800"/></svg><span>Hold</span></button>
+  <button id="t-sprint" aria-label="Sprint" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg><span>Sprint</span></button>
+  <button id="t-switch" aria-label="Change element"><canvas width="96" height="96"></canvas></button>
+  <button id="t-jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11.500 12 5l6.500 6.500"/></svg></button>
+</div>
+
+<div id="title">
+  <div class="sheet">
+    <h1 id="heading">3D World</h1>
+    <div id="front">
+      <p id="intro">Two heroes, seven elements, three lands. Explore, solve puzzles and beat each guardian together. You share five hearts, and Water Girl's attacks heal you both.</p>
+      <div id="keys"></div>
+      <div class="row"><button id="play" class="go" disabled>Loading…</button><button id="two" disabled>Two devices</button><button id="bycode" disabled>Join with a code</button><button id="keysopen">Change keys</button></div>
+    </div>
+    <div id="lobby" hidden>
+      <p id="say" role="status"></p>
+      <div id="who" class="row" role="group" aria-label="Your hero"><button id="pick0" aria-pressed="true">Fire Boy</button><button id="pick1" aria-pressed="false">Water Girl</button></div>
+      <div id="invite"><p>Send this link to Player 2, or tell them the code <b id="code"></b>. Phones and computers both work. Keep this page open.</p>
+        <div class="row"><input id="url" readonly aria-label="Invite link"><button id="copy">Copy link</button><button id="sharelink" hidden>Share</button></div></div>
+      <div class="row"><button id="startduo" class="go" disabled>Start</button><button id="leave">Leave</button></div>
+    </div>
+    <div id="levels" hidden>
+      <p id="levelsay" role="status"></p>
+      <div id="cards"></div>
+      <section id="shop" aria-labelledby="shoptitle"><h2 id="shoptitle">Upgrades <span class="purse"><i class="gem"></i><b id="purse">0</b></span></h2><div id="upgrades"></div><p id="powers"></p></section>
+      <div class="row"><button id="levelsback">Back</button></div>
+    </div>
+    <div id="results" hidden>
+      <p id="resultname"></p>
+      <dl id="resultlist"></dl>
+      <p id="resultpower" hidden></p>
+      <div class="row"><button id="next" class="go">Next level</button><button id="tolevels">Levels and upgrades</button><button id="again">Play again</button></div>
+    </div>
+  </div>
+</div>
+<div id="loading" hidden role="status"><p>Loading…</p></div>
+
+<dialog id="menu" aria-labelledby="menutitle">
+  <h2 id="menutitle">Paused</h2>
+  <div class="stack">
+    <button id="resume" class="go">Keep playing</button>
+    <button id="controls">Change keys</button>
+    <button id="sound" aria-pressed="true">Sound on</button>
+    <button id="restart">Start again</button>
+    <button id="leavelevel">All levels</button>
+    <a class="button" href="../">Home</a>
+  </div>
+</dialog>
+
+<dialog id="joinbox" aria-labelledby="jointitle">
+  <form method="dialog"><h2 id="jointitle">Join with a code</h2>
+  <p>Type the 5 character code shown on Player 1's screen.</p>
+  <input id="codein" aria-label="Game code" aria-describedby="codebad" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" enterkeyhint="go">
+  <p id="codebad" role="alert"></p>
+  <div class="row"><button type="button" id="joinshut">Cancel</button><button id="codego" class="go">Join</button></div></form>
+</dialog>
+
+<dialog id="binds" aria-labelledby="bindstitle">
+  <h2 id="bindstitle">Change keys</h2>
+  <p>Choose a key, then press the one you want. If another action uses it, the two swap.</p>
+  <table><thead><tr><th scope="col">Action</th><th scope="col">Fire Boy</th><th scope="col">Water Girl</th></tr></thead><tbody></tbody></table>
+  <p class="small">For Electro, stand close and both double tap the element key at the same time. PrtSc can also take a screenshot on some computers, and it can't be held to glide. Right Shift jumps too.</p>
+  <div class="row"><button id="bindsreset">Use the original keys</button><button id="bindsdone" class="go">Done</button></div>
+</dialog>
+
+</body>
+</html>
