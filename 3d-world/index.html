@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#7cc7ee">
 <link rel="icon" href="../icon-64.png?v=2" sizes="64x64" type="image/png" >
 <link rel="apple-touch-icon" href="../icon-180.png?v=2" >
-  <script type="module" crossorigin src="./assets/index-BlNEGbWb.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DkmT0Sw6.css">
+  <script type="module" crossorigin src="./assets/index-B-z_iuVa.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-4wEJhcnA.css">
 </head>
 <body>
 <canvas id="view" aria-label="The island"></canvas>
@@ -48,9 +48,7 @@
   <div class="sheet">
     <h1 id="heading">3D World</h1>
     <div id="front">
-      <p id="intro">Two heroes, seven elements, three lands. Explore, solve puzzles and beat each guardian together. You share five hearts, and Water Girl's attacks heal you both.</p>
-      <div id="keys"></div>
-      <div class="row"><button id="play" class="go" disabled>Loading…</button><button id="two" disabled>Two devices</button><button id="bycode" disabled>Join with a code</button><button id="keysopen">Change keys</button></div>
+      <div class="row"><button id="play" class="go" disabled>Loading…</button><button id="two" disabled>Two devices</button><button id="bycode" disabled>Join with a code</button></div>
     </div>
     <div id="lobby" hidden>
       <p id="say" role="status"></p>
@@ -61,9 +59,10 @@
     </div>
     <div id="levels" hidden>
       <p id="levelsay" role="status"></p>
+      <div id="seats" class="row" role="group" aria-label="Players on this computer" hidden><button type="button" id="seat1">One player</button><button type="button" id="seat2">Two players, one keyboard</button></div>
       <div id="cards"></div>
       <section id="shop" aria-labelledby="shoptitle"><h2 id="shoptitle">Upgrades <span class="purse"><i class="gem"></i><b id="purse">0</b></span><span class="purse"><i class="coin"></i><b id="purseCoins">0</b></span></h2>
-        <div class="row" id="swaps"><button type="button" id="swap1">Swap 10 coins for 1 gem</button><button type="button" id="swapall">Swap all</button></div><div id="upgrades"></div><p id="powers"></p></section>
+        <div class="row" id="swaps"><button type="button" id="swap1">Swap 10 coins for 1 gem</button><button type="button" id="swapall">Swap all</button></div><p id="lasting"></p><div id="upgrades"></div><p id="powers"></p></section>
       <div class="row"><button id="levelsback">Back</button></div>
     </div>
     <div id="results" hidden>
@@ -96,11 +95,17 @@
   <div class="row"><button type="button" id="joinshut">Cancel</button><button id="codego" class="go">Join</button></div></form>
 </dialog>
 
+<dialog id="touchhelp" aria-labelledby="touchtitle">
+  <h2 id="touchtitle">Controls</h2>
+  <ul><li>Stick on the left to walk, swipe anywhere else to look around.</li><li>Hold the yellow button to attack. You turn to the nearest monster by yourself.</li><li>Tap the emblem to change element. Hold the star for a burst. Tap the arrows to sprint.</li><li>Electro: stand close and both double tap the emblem.</li><li>In single player, tap the small face to play as the other hero, who follows you.</li></ul>
+  <form method="dialog" class="row"><button class="go">Done</button></form>
+</dialog>
+
 <dialog id="binds" aria-labelledby="bindstitle">
   <h2 id="bindstitle">Change keys</h2>
   <p>Choose a key, then press the one you want. If another action uses it, the two swap.</p>
   <table><thead><tr><th scope="col">Action</th><th scope="col">Fire Boy</th><th scope="col">Water Girl</th></tr></thead><tbody></tbody></table>
-  <p class="small">For Electro, stand close and both double tap the element key at the same time. PrtSc can also take a screenshot on some computers, and it can't be held to glide. Right Shift jumps too.</p>
+  <p class="small">In single player, either set of keys works and Tab changes hero. For Electro, stand close and both double tap the element key at the same time. PrtSc can also take a screenshot on some computers, and it can't be held to glide. Right Shift jumps too.</p>
   <div class="row"><button id="bindsreset">Use the original keys</button><button id="bindsdone" class="go">Done</button></div>
 </dialog>
 

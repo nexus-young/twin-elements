@@ -47,7 +47,7 @@ describe('the pillar challenge', () => {
     const r = await islandRig(), a = r.sim.adventure; r.put(0, 0, 6, 'earth'); r.put(1, 1.5, 6, 'air'); let most = 0;
     for (let t = 0; t < 175; t += STEP) { r.sim.heroes[1].vitals.safe = 9; if (r.sim.heroes[0].vitals.health < 60) r.sim.heroes[0].vitals.health = 100; r.run(STEP); most = Math.max(most, a.monsters.list.length); }
     expect(r.log.hurt!.length).toBeGreaterThan(3); expect(most).toBeGreaterThan(5); expect(most).toBeLessThanOrEqual(8);
-    const before = a.purse; for (const m of [...a.monsters.list]) m.onHit({ element: 'electro', hero: 0, from: m.position, strength: 1, damage: 999 }); expect(a.purse).toBeGreaterThan(before); expect(run(r).slimes).toBeGreaterThan(3);
+    for (const m of [...a.monsters.list]) m.onHit({ element: 'electro', hero: 0, from: m.position, strength: 1, damage: 999 }); expect(a.purse).toBe(0); expect(run(r).slimes).toBeGreaterThan(3);
   }, 30_000);
   it('ends after three minutes, and nothing counts afterwards', async () => {
     const r = await islandRig(), c = run(r); r.put(0, 0, 6); r.put(1, 1.5, 6);

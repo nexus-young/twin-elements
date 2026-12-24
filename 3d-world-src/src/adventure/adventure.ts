@@ -130,8 +130,10 @@ export class Adventure implements Den {
   hurtShown(m: Monster, damage: number, element: ElementId, weak: boolean): void { this.o.events.emit('monsterHurt', { at: { ...m.position, y: m.position.y + m.def.height }, damage, element, weak, boss: m.boss }); }
   shieldChanged(m: Monster): void { this.o.events.emit('bossShield', { name: m.def.name, needs: m.shield, at: { ...m.position } }); }
   defeated(m: Monster): void {
-    this.purse += m.def.gems;
-    this.o.events.emit('monsterDefeated', { kind: m.kind, at: { ...m.position }, boss: m.boss, element: m.def.element, gems: m.def.gems });
+    // The pillar challenge is played for points, not for gems.
+    const gems = this.run ? 0 : m.def.gems;
+    this.purse += gems;
+    this.o.events.emit('monsterDefeated', { kind: m.kind, at: { ...m.position }, boss: m.boss, element: m.def.element, gems });
   }
   reaction(id: ReactionId, at: Vec3, on: Monster): void { this.react(id, { ...at, y: at.y + 0.6 }, false, REACTIONS[id].pairs[0]!, on); }
 

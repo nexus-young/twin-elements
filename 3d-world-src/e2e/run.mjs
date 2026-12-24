@@ -22,13 +22,15 @@ const shot = (p, name) => p.screenshot({ path: `${SHOTS}${name}.jpg`, type: 'jpe
 const ready = (p) => p.waitForFunction(() => document.documentElement.dataset.ready, null, { timeout: 90000 });
 /** Steps the 3D world without drawing, so that results don't depend on how fast this computer is. */
 const steps = (p, n) => p.evaluate((k) => { for (let i = 0; i < k; i++) { game.step(); game.cameras.forEach((c, j) => { const w = game.intents[j]; if (w?.look) c.look(-w.look * 2.3 / 60, 0); c.update(game.heroes[j].position, w?.x ?? 0, game.heroes[j].speed > 1, 1 / 60); }); } }, n);
-const look = (p) => p.evaluate(() => { game.draw(1 / 60); hud.update(!document.body.classList.contains('touch'), [keyboard.element[0].progress, keyboard.element[1].progress]); });
+const look = (p) => p.evaluate(() => { game.draw(1 / 60); hud.update(game.mode === 'split', [keyboard.element[0].progress, keyboard.element[1].progress]); });
 const heroes = (p) => p.evaluate(() => game.heroes.map((h) => ({ ...h.position, element: h.element, grounded: h.grounded, cooldown: h.cooldown })));
 /** From the title into a place: the island of the shrines, or a level. */
 const enter = async (p, place = 'island') => { await p.click(`[data-level=${place}]`); await p.waitForFunction((l) => game.state === 'play' && (game.adventure?.level.id ?? 'island') === l && document.querySelector('#loading').hidden, place, { timeout: 60000 }); };
 /** Keeps slimes and blows out of checks that are about something else. */
 const calm = (p) => p.evaluate(() => { if (game.run) game.run.sendSlimes = () => {}; for (const h of game.heroes) h.vitals.safe = 1e9; });
-const play = async (p, place) => { await p.click('#play'); await enter(p, place); };
+/** From the front page to the levels. On a computer the checks play with both heroes. */
+const begin = async (p) => { await p.click('#play'); if (await p.isVisible('#seat2')) await p.click('#seat2'); };
+const play = async (p, place) => { await begin(p); await enter(p, place); };
 const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Checks that every control is on the screen and clear of the others. */
@@ -158,11 +160,11 @@ const groups = {
     await play(p); await p.evaluate(() => { game.run.wake(game.run.pillars[0]); game.run.left = 0.01; game.step(); }); await p.waitForSelector('#results:visible');
     const all = await p.evaluate(() => ({ old: localStorage.getItem('twin-elements-v1'), keys: Object.keys(localStorage).sort() }));
     check('3D progress is saved apart, and the 2D save is untouched', all.old === JSON.stringify(save) && all.keys.join() === 'twin-elements-3d:save-v1,twin-elements-v1', all.keys.join());
-    await p.goto(SITE + '3d-world/?test'); await ready(p); await p.click('#play'); check('3D progress is still there after a reload', /Best: 1 pillar$/.test(await p.innerText('[data-level=island]')), await p.innerText('[data-level=island]'));
+    await p.goto(SITE + '3d-world/?test'); await ready(p); await begin(p); check('3D progress is still there after a reload', /Best: 1 pillar$/.test(await p.innerText('[data-level=island]')), await p.innerText('[data-level=island]'));
     check('2D: no errors', !p.errors.length, p.errors.join()); await p.context().close();
   },
   async 'levels: forest by keyboard'() {
-    const p = await open(DESK, '3d-world/?test'); await ready(p); await p.click('#play');
+    const p = await open(DESK, '3d-world/?test'); await ready(p); await begin(p);
     check('levels: only the forest and the island are open at first', await p.evaluate(() => [...document.querySelectorAll('#cards button')].map((b) => +b.disabled).join('') === '0110'));
     await enter(p, 'forest'); await steps(p, 20); await look(p);
     check('levels: goal, health and the sign are shown', /slimes/.test(await p.innerText('#goaltext')) && await p.isVisible('#hero0 .health') && await p.isVisible('#hero1 .health') && await p.isVisible('#sign'));
@@ -176,7 +178,7 @@ const groups = {
       for (const [i, k] of [[0, 'w'], [1, 'ArrowUp']]) if (goes[i]) { await p.keyboard.down(k); await steps(p, 20); await p.keyboard.up(k); } }
     await p.keyboard.up('f'); await p.keyboard.up(';');
     check('levels: two waves beaten with the attack keys', t < 90, `${t} rounds, ${hurt ? 'hurt on the way' : 'unhurt'}`);
-    await steps(p, 5); await look(p); check('levels: the next goal follows, and gems are saved', /both plates/.test(await p.innerText('#goaltext')) && await p.evaluate(() => JSON.parse(localStorage.getItem('twin-elements-3d:save-v1')).progress.purse > 0));
+    await steps(p, 5); await look(p); check('levels: the next goal follows, and gems are saved', /both plates/.test(await p.innerText('#goaltext')) && await p.evaluate(() => JSON.parse(localStorage.getItem('twin-elements-3d:save-v1')).progress.lots[0][0] > 0));
     await p.keyboard.press('Escape'); await shot(p, 'level-pause'); await p.click('#restart'); await p.waitForFunction(() => game.state === 'play' && game.time < 1); check('levels: starting again puts everything back', await p.evaluate(() => game.adventure.objective === 0 && !game.adventure.parts.done.size && game.heroes.every((h) => h.vitals.health === h.vitals.max)));
     await p.keyboard.press('Escape'); await p.click('#leavelevel'); check('levels: back to the choice of levels', await p.isVisible('#cards')); await shot(p, 'level-choice');
     check('levels by keyboard: no errors', !p.errors.length, p.errors.join()); await p.context().close();
@@ -191,31 +193,43 @@ const groups = {
     await win(); await p.evaluate(() => game.draw(0.1)); await shot(p, 'level-won');
     check('levels: the result shows time, gems and the new power', /Third strike/.test(await p.innerText('#resultpower')) && /0:0\d/.test(await p.innerText('#resultlist')));
     await p.click('#next'); await p.waitForFunction(() => game.state === 'play' && game.adventure?.level.id === 'temple'); check('levels: Next opens the Crystal Temple', true);
-    await p.evaluate(() => { store.data.progress.purse = 60; store.save(); }); await p.keyboard.press('Escape'); await p.click('#leavelevel');
+    await p.evaluate(() => { store.data.progress.lots = [[60, Date.now() - 36e5]]; store.save(); }); await p.keyboard.press('Escape'); await p.click('#leavelevel');
     await p.evaluate(() => { store.data.progress.coins = 47; }); await enter(p, 'temple'); await steps(p, 3); await look(p); check('levels: gems and coins to spend are shown while playing', await p.innerText('#gems b') === '60' && await p.innerText('#coins b') === '47');
     await p.keyboard.press('Escape'); await p.click('#leavelevel'); await shot(p, 'coins-shop'); await p.click('#swap1'); check('levels: ten coins become one gem', await p.innerText('#purse') === '61' && await p.innerText('#purseCoins') === '37');
-    await p.click('#swapall'); check('levels: all coins can be swapped, and the rest stay', await p.innerText('#purse') === '64' && await p.innerText('#purseCoins') === '7' && await p.isDisabled('#swap1') && await p.isHidden('#swapall')); await p.evaluate(() => { store.data.progress.purse = 60; });
-    await p.click('[data-upgrade=heart]'); check('levels: an upgrade is bought with gems', await p.innerText('#purse') === '35'); await p.reload(); await ready(p); await p.click('#play');
-    check('levels: progress, upgrades and powers are there after a reload', await p.evaluate(() => { const g = store.data.progress; return g.upgrades.heart === 1 && g.purse === 35 && g.powers[0] === 'finisher' && !document.querySelector('[data-level=temple]').disabled && document.querySelector('[data-level=volcano]').disabled && /best/.test(document.querySelector('[data-level=forest]').textContent); }));
-    await enter(p, 'temple'); check('levels: more health after the upgrade', await p.evaluate(() => game.heroes[0].vitals.max === 120)); await win(); await p.click('#next'); await p.waitForFunction(() => game.adventure?.level.id === 'volcano'); await win();
+    await p.click('#swapall'); check('levels: all coins can be swapped, and the rest stay', await p.innerText('#purse') === '64' && await p.innerText('#purseCoins') === '7' && await p.isDisabled('#swap1') && await p.isHidden('#swapall')); await p.evaluate(() => { store.data.progress.lots = [[60, Date.now() - 36e5]]; });
+    await p.click('[data-upgrade=heart]'); check('levels: an upgrade is bought with gems', await p.innerText('#purse') === '35'); await p.reload(); await ready(p); await begin(p);
+    check('levels: progress, upgrades and powers are there after a reload', await p.evaluate(() => { const g = store.data.progress; return g.upgrades.heart === 1 && g.lots.reduce((n, l) => n + l[0], 0) === 35 && g.powers[0] === 'finisher' && !document.querySelector('[data-level=temple]').disabled && document.querySelector('[data-level=volcano]').disabled && /best/.test(document.querySelector('[data-level=forest]').textContent); }));
+    await enter(p, 'temple'); check('levels: more health after the upgrade', await p.evaluate(() => game.heroes[0].vitals.max === 120));
+    await p.evaluate(() => { window.first = game; }); await p.keyboard.press('Escape'); await p.click('#restart'); await p.waitForFunction(() => game !== first && game.state === 'play'); check('levels: starting again keeps the upgrade', await p.evaluate(() => game.heroes[0].vitals.max === 120));
+    await win(); check('levels: the upgrade is used up after the level', await p.evaluate(() => store.data.progress.upgrades.heart === 0)); await p.click('#next'); await p.waitForFunction(() => game.adventure?.level.id === 'volcano'); await win();
     check('levels: after the last one there is no Next', !await p.isVisible('#next') && /Ember crown/.test(await p.innerText('#resultpower'))); await p.click('#tolevels'); check('levels: all three are done', await p.locator('#cards .done').count() === 3); await shot(p, 'level-all-done');
     check('levels: no errors', !p.errors.length, p.errors.join()); await p.context().close();
   },
+  async 'single player on a computer'() {
+    const p = await open(DESK, '3d-world/?test'); await ready(p); await p.evaluate(() => game.draw(0.1)); await shot(p, 'front');
+    check('front page: just the three buttons', await p.evaluate(() => [...document.querySelectorAll('#title button, #title p, #title section')].filter((e) => e.offsetParent).map((e) => e.textContent).join('|')) === 'Single player|Two devices|Join with a code');
+    await p.click('#play'); await shot(p, 'seats'); check('single player: chosen from the start', await p.getAttribute('#seat1', 'aria-pressed') === 'true');
+    await enter(p, 'forest'); await steps(p, 5); await p.evaluate(() => tick(performance.now())); check('single player: one picture', await p.evaluate(() => game.mode === 'solo') && await p.isHidden('#divider'));
+    const at = () => p.evaluate(() => game.heroes.map((h) => ({ ...h.position }))), a = await at(); await p.keyboard.down('w'); await steps(p, 60); await p.keyboard.up('w'); const b = await at(); check('single player: W moves Fire Boy, and Water Girl follows', far(a[0], b[0]) > 2 && far(b[0], b[1]) < 7, far(a[0], b[0]));
+    await p.keyboard.press('Tab'); await steps(p, 2); await p.evaluate(() => tick(performance.now())); check('single player: Tab changes hero', await p.evaluate(() => game.active === 1) && await p.isVisible('#hero1') && await p.isHidden('#hero0'));
+    await p.keyboard.down('w'); await steps(p, 40); await p.keyboard.up('w'); check('single player: the same keys move Water Girl', far(b[1], (await at())[1]) > 1.5); await p.keyboard.down('e'); await steps(p, 10); await p.evaluate(() => tick(performance.now())); check('single player: E charges her burst', await p.evaluate(() => +document.querySelector('#hero1 circle').style.strokeDashoffset < 0.9)); await p.keyboard.up('e'); await shot(p, 'solo-desk');
+    check('single player: no errors', !p.errors.length, p.errors.join()); await p.context().close();
+  },
   async 'hearts and the challenge'() {
-    const p = await open(DESK, '3d-world/?test'); await ready(p); await play(p, 'forest'); await steps(p, 5); await look(p);
+    const p = await open(DESK, '3d-world/?test'); await ready(p); await play(p, 'forest'); await steps(p, 5); await p.evaluate(() => tick(performance.now()));
     check('hearts: five are shown', await p.locator('#hearts svg:not(.gone)').count() === 5);
-    await p.evaluate(() => { game.heroes[0].moveTo({ x: 29.5, y: game.adventure.height(29.5, -101.8), z: -101.8 }); }); await steps(p, 10); await look(p);
+    await p.evaluate(() => { game.heroes[0].moveTo({ x: 29.5, y: game.adventure.height(29.5, -101.8), z: -101.8 }); }); await steps(p, 10); await p.evaluate(() => tick(performance.now()));
     check('coins: opening a chest adds to the coins in the corner', await p.innerText('#coins b') === '100' && await p.innerText('#gems b') === '0' && await p.evaluate(() => new Promise((ok) => setTimeout(() => ok(JSON.parse(localStorage.getItem('twin-elements-3d:save-v1')).progress.coins), 100))) === 100, await p.innerText('#wallet')); await p.waitForTimeout(250); await shot(p, 'coins-chest');
     await p.evaluate(() => { game.heroes[0].moveTo({ x: -1, y: 0.2, z: 0 }); });
     const fall = (n) => p.evaluate((k) => { for (let i = 0; i < k; i++) { const v = game.heroes[i % 2].vitals; v.rise(); game.step(); game.step(); v.safe = 0; v.hurt(999); game.step(); game.step(); } }, n);
-    await fall(2); await look(p); check('hearts: two knock-outs leave three', await p.locator('#hearts svg:not(.gone)').count() === 3); await shot(p, 'hearts-3');
+    await fall(2); await p.evaluate(() => tick(performance.now())); check('hearts: two knock-outs leave three', await p.locator('#hearts svg:not(.gone)').count() === 3); await shot(p, 'hearts-3');
     await p.evaluate(() => { window.first = game; }); await fall(3); await p.waitForFunction(() => game !== first && game.state === 'play', null, { timeout: 20000 });
-    await steps(p, 3); await look(p); check('hearts: at none the level starts again, with five', await p.locator('#hearts svg:not(.gone)').count() === 5 && await p.evaluate(() => game.adventure.level.id === 'forest' && game.adventure.time < 1 && game.heroes.every((h) => h.vitals.health === h.vitals.max)));
-    await p.keyboard.press('Escape'); await p.click('#leavelevel'); await enter(p, 'island'); await calm(p); await steps(p, 60); await look(p);
+    await steps(p, 3); await p.evaluate(() => tick(performance.now())); check('hearts: at none the level starts again, with five', await p.locator('#hearts svg:not(.gone)').count() === 5 && await p.evaluate(() => game.adventure.level.id === 'forest' && game.adventure.time < 1 && game.heroes.every((h) => h.vitals.health === h.vitals.max)));
+    await p.keyboard.press('Escape'); await p.click('#leavelevel'); await enter(p, 'island'); await calm(p); await steps(p, 60); await p.evaluate(() => tick(performance.now()));
     check('challenge: the clock runs', /^2:5\d$/.test(await p.innerText('#goaltext')) && /0 pillars/.test(await p.innerText('#goalmore')), await p.innerText('#goaltext'));
-    await p.evaluate(() => { const q = game.run.pillars.find((o) => o.element === 'fire').position; game.heroes[0].moveTo({ x: q.x + 2.2, y: q.y - 0.8, z: q.z }); }); await steps(p, 10); await look(p); await shot(p, 'challenge-pillar');
-    await p.keyboard.down('e'); await steps(p, 40); await p.keyboard.up('e'); await look(p); check('challenge: holding E beside the fire pillar scores a point', /1 pillar$/.test(await p.innerText('#goalmore'))); await shot(p, 'challenge-point'); await steps(p, 90); check('challenge: the pillar stands somewhere else', await p.evaluate(() => { const q = game.run.pillars.find((o) => o.element === 'fire').position; return Math.hypot(q.x + 18.5, q.z + 18.5) > 14; }));
-    await p.evaluate(() => { delete game.run.sendSlimes; game.run.left = 160; }); await steps(p, 420); await p.evaluate(() => { for (let i = 0; i < 40; i++) game.draw(0.05); }); await look(p); check('challenge: slimes come', await p.evaluate(() => game.adventure.monsters.list.length > 0)); await shot(p, 'challenge-slimes');
+    await p.evaluate(() => { const q = game.run.pillars.find((o) => o.element === 'fire').position; game.heroes[0].moveTo({ x: q.x + 2.2, y: q.y - 0.8, z: q.z }); }); await steps(p, 10); await p.evaluate(() => tick(performance.now())); await shot(p, 'challenge-pillar');
+    await p.keyboard.down('e'); await steps(p, 40); await p.keyboard.up('e'); await p.evaluate(() => tick(performance.now())); check('challenge: holding E beside the fire pillar scores a point', /1 pillar$/.test(await p.innerText('#goalmore'))); await shot(p, 'challenge-point'); await steps(p, 90); check('challenge: the pillar stands somewhere else', await p.evaluate(() => { const q = game.run.pillars.find((o) => o.element === 'fire').position; return Math.hypot(q.x + 18.5, q.z + 18.5) > 14; }));
+    await p.evaluate(() => { delete game.run.sendSlimes; game.run.left = 160; }); await steps(p, 420); await p.evaluate(() => { for (let i = 0; i < 40; i++) game.draw(0.05); }); await p.evaluate(() => tick(performance.now())); check('challenge: slimes come', await p.evaluate(() => game.adventure.monsters.list.length > 0)); await shot(p, 'challenge-slimes');
     await p.evaluate(() => { game.run.left = 0.05; }); await steps(p, 6); await p.waitForSelector('#results:visible', { timeout: 9000 }); await p.evaluate(() => game.draw(0.1)); await shot(p, 'challenge-result');
     check('challenge: the result shows the points and the record', /Time is up/.test(await p.innerText('#heading')) && /best/i.test(await p.innerText('#resultname')) && /Pillars\s*1/.test(await p.innerText('#resultlist')), await p.innerText('#resultlist'));
     await p.click('#again'); await p.waitForFunction(() => game.state === 'play' && game.run.left > 175 && !game.run.points); await fall(5); await p.waitForSelector('#results:visible', { timeout: 9000 }); check('challenge: without hearts the game is over', /Game over/.test(await p.innerText('#heading')));
@@ -334,7 +348,7 @@ const groups = {
     // The real loop, drawing by itself, on a small window.
     const p = await open({ viewport: { width: 480, height: 270 } }, '3d-world/'); await ready(p);
     check('live: the clock and the pause menu work without help', await p.evaluate(async () => {
-      document.querySelector('#play').click(); document.querySelector('[data-level=forest]').click();
+      document.querySelector('#play').click(); document.querySelector('#seat2').click(); document.querySelector('[data-level=forest]').click();
       for (let i = 0; i < 200 && document.querySelector('#hero0').hidden; i++) await new Promise((ok) => setTimeout(ok, 100));
       await new Promise((ok) => setTimeout(ok, 1500));
       document.querySelector('#pause').click(); return document.querySelector('#menu').open && document.querySelector('#hero0 small').textContent === 'Fire';
@@ -368,7 +382,7 @@ const groups = {
     await apart(p, 'sideways', '#hero1');
     await p.tap('#pause'); await shot(p, 'touch-pause'); await p.tap('#resume'); check('touch: resumes', await p.waitForFunction(() => game.state === 'play', null, { timeout: 5000 }).then(() => true, () => false));
     check('3D touch: no errors', !p.errors.length, p.errors.join()); await p.context().close();
-    const t = await open(TALL, '3d-world/?test'); await ready(t); await t.evaluate(() => game.draw(0.1)); await shot(t, 'tall-title'); await play(t); await steps(t, 30); await look(t); await shot(t, 'tall-play'); await apart(t, 'upright', '#hero0');
+    const t = await open(TALL, '3d-world/?test'); await ready(t); await t.evaluate(() => game.draw(0.1)); await shot(t, 'tall-title'); check('upright: the front page fits', await t.evaluate(() => [...document.querySelectorAll('.sheet, #front button')].every((e) => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }))); await play(t); await steps(t, 30); await look(t); await shot(t, 'tall-play'); await apart(t, 'upright', '#hero0');
     check('upright phone: no errors', !t.errors.length, t.errors.join()); await t.context().close();
   },
 };

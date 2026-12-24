@@ -3,6 +3,7 @@ import { Sound } from './audio/sound';
 import { loadHeroParts } from './characters/assets';
 import { face, formName } from './characters/faces';
 import { ELEMENTS } from './combat/elements';
+import { earn, expire, purseOf, useUp } from './adventure/upgrades';
 import { Keyboard } from './controls/keyboard';
 import { mouseLook, Touch } from './controls/touch';
 import { EventBus } from './core/events';
@@ -14,7 +15,7 @@ import { LEVELS, levelOf } from './levels';
 import { Hud } from './ui/hud';
 import { LevelSelect, nextLevel, showResult, showRun, type Place } from './ui/levelSelect';
 import { Lobby } from './ui/lobby';
-import { $, KeyEditor, showKeys } from './ui/ui';
+import { $, KeyEditor } from './ui/ui';
 import { createPhysics } from './world/physics';
 import { sevenShrines } from './world/islands/sevenShrines';
 
@@ -35,20 +36,22 @@ const PANELS = ['#front', '#lobby', '#levels', '#results'] as const;
 async function start(): Promise<void> {
   const store = new Store(), events = new EventBus(), keyboard = new Keyboard(store.data.bindings), canvas = $<HTMLCanvasElement>('#view');
   document.body.classList.toggle('touch', phone);
-  $('#keysopen').hidden = $('#controls').hidden = phone;
-  showKeys($('#keys'), store.data.bindings, phone);
-  const editor = new KeyEditor(() => store.data.bindings, (b) => { store.data.bindings = keyboard.bindings = b; store.save(); showKeys($('#keys'), b, phone); });
-  $('#keysopen').addEventListener('click', () => editor.open());
+  if (phone) $('#controls').textContent = 'Controls';
+  const editor = new KeyEditor(() => store.data.bindings, (b) => { store.data.bindings = keyboard.bindings = b; store.save(); });
 
   const [parts, first] = await Promise.all([loadHeroParts(), createPhysics()]);
   const sound = new Sound(events, store.data.sound), stage = new Stage(canvas, phone);
-  const touch = phone ? new Touch($('#pad'), $('#stick'), { jump: $('#t-jump'), attack: $('#t-attack'), burst: $('#t-burst'), switch: $('#t-switch'), sprint: $('#t-sprint'), hero: $('#t-hero') }, canvas, () => { game.swapHero(); hud.toast(game.active ? 'Water Girl' : 'Fire Boy', 1); face0(); }) : null;
-  const hud = new Hud(events, touch?.burst ?? null, () => store.data.bindings, () => { const p = store.data.progress, a = game.adventure; return [p.purse + Math.max(0, a.purse - banked), p.coins + Math.max(0, a.coins - bankedCoins)]; });
+  const touch = phone ? new Touch($('#pad'), $('#stick'), { jump: $('#t-jump'), attack: $('#t-attack'), burst: $('#t-burst'), switch: $('#t-switch'), sprint: $('#t-sprint'), hero: $('#t-hero') }, canvas, () => otherHero()) : null;
+  const otherHero = () => { game.swapHero(); hud.toast(HERO_NAMES[game.active], 1); face0(); };
+  const hud = new Hud(events, touch?.burst ?? null, () => store.data.bindings, () => { const p = store.data.progress, a = game.adventure; expire(p); return [purseOf(p) + Math.max(0, a.purse - banked), p.coins + Math.max(0, a.coins - bankedCoins)]; });
 
   // ---------- Where we are ----------
-  let mode: Mode = phone ? 'solo' : 'split', physics = first, last = performance.now();
+  let mode: Mode = 'solo', physics = first, last = performance.now();
   /** The place being played, and a number that is new on every visit. The host sends both, so that the other device follows. */
   let place: Place | null = null, run = 0, busy = false, banked = 0, bankedCoins = 0;
+  /** The upgrades are at work in a level that is not over yet. Starting it again keeps them. */
+  let upgraded = false;
+  const levelOver = () => { if (upgraded) useUp(store.data.progress); upgraded = false; };
   const build = (where: Place): Game => new Game({
     stage, physics, parts, save: store.data, events, keyboard, touch, phone, mode,
     ...(mode === 'duo' && { hero: lobby.session.hero, host: lobby.session.host }),
@@ -69,10 +72,16 @@ async function start(): Promise<void> {
     $('#home').hidden = !which && phone;
   };
   const levels = new LevelSelect(() => store.data.progress, () => store.data.pillars, () => store.save(), (where) => { if (chooser()) void enter(where, Math.floor(Math.random() * 1e9) + 1); });
+  const drawLevels = () => {
+    levels.draw(chooser(), mode === 'duo');
+    $('#seats').hidden = phone || mode === 'duo';
+    for (const [q, m] of [['#seat1', 'solo'], ['#seat2', 'split']] as const) $(q).setAttribute('aria-pressed', String(mode === m));
+  };
+  for (const [q, m] of [['#seat1', 'solo'], ['#seat2', 'split']] as const) $(q).addEventListener('click', () => { mode = m; drawLevels(); });
   const showLevels = () => {
-    bank(); place = null;
+    levelOver(); bank(); place = null;
     if (game.state === 'play') game.state = 'pause';
-    levels.draw(chooser(), mode === 'duo'); panel('#levels', 'Choose a level'); share();
+    drawLevels(); panel('#levels', 'Choose a level'); share();
     document.querySelector<HTMLElement>('#cards button:enabled')?.focus({ preventScroll: true });
   };
 
@@ -81,7 +90,7 @@ async function start(): Promise<void> {
     const a = game.adventure;
     if (game.state === 'title') return;
     const p = store.data.progress, { id } = a.level;
-    p.purse += Math.max(0, a.purse - banked); banked = Math.max(banked, a.purse);
+    earn(p, a.purse - banked); banked = Math.max(banked, a.purse);
     p.coins += Math.max(0, a.coins - bankedCoins); bankedCoins = Math.max(bankedCoins, a.coins);
     if (id !== 'island') { const rec = (p.levels[id] ??= { done: false, best: 0, gems: [] }); for (const g of a.newGems) if (!rec.gems.includes(g)) rec.gems.push(g); }
     store.save();
@@ -90,17 +99,18 @@ async function start(): Promise<void> {
   /** Goes to a place: builds its world, then lets the players loose. */
   const enter = async (where: Place, visit: number) => {
     if (busy) return;
-    busy = true; bank(); (document.activeElement as HTMLElement | null)?.blur();
+    busy = true; bank(); if (where !== place) levelOver(); (document.activeElement as HTMLElement | null)?.blur();
     $('#loading').hidden = false; $('#loading p').textContent = where === 'island' ? 'Seven Shrines' : levelOf(where).name;
     await new Promise((ok) => setTimeout(ok, 60)); // lets the message appear
     const next = await createPhysics();
-    game.dispose(); physics = next; banked = bankedCoins = 0; place = where; run = visit; heardZ = null;
+    game.dispose(); physics = next; banked = bankedCoins = 0; place = where; upgraded = where !== 'island'; run = visit; heardZ = null;
     game = build(where); hud.use(game); game.begin(); game.partnerHere = !!lobby.session.mate;
     panel(null); document.body.classList.toggle('split', mode === 'split');
     $('#divider').hidden = mode !== 'split'; $('#t-hero').hidden = mode !== 'solo';
     playing(true); face0(); share();
     game.draw(0); $('#loading').hidden = true; busy = false; last = performance.now();
     hud.toast(phone && innerHeight > innerWidth ? 'Turn your phone sideways for a wider view' : game.run ? 'Hold your burst beside a pillar of the same element' : game.adventure.level.name, game.run ? 4 : 3);
+    if (!phone && mode === 'solo') setTimeout(() => { if (run === visit && !away()) hud.toast('Press Tab to play as the other hero', 3); }, game.run ? 4400 : 3400);
     hear();
   };
 
@@ -124,7 +134,7 @@ async function start(): Promise<void> {
     hud.toast(why === 'time' ? 'Time is up!' : 'No hearts left!', 2);
     setTimeout(() => {
       if (run !== visit || !place) return;
-      showRun({ points, best: store.data.pillars, record, slimes: a.run!.slimes, hearts: a.hearts, won: a.purse }, chooser());
+      showRun({ points, best: store.data.pillars, record, slimes: a.run!.slimes, hearts: a.hearts }, chooser());
       if (menu.open) menu.close();
       panel('#results', why === 'time' ? 'Time is up' : 'Game over');
       ($('#again').hidden ? $('#tolevels') : $('#again')).focus({ preventScroll: true });
@@ -142,7 +152,7 @@ async function start(): Promise<void> {
   events.on('won', () => {
     const a = game.adventure, { id } = a.level, p = store.data.progress, visit = run;
     if (id === 'island') return;
-    bank();
+    levelOver(); bank();
     const rec = p.levels[id]!, seconds = Math.max(1, Math.round(a.time)), best = !rec.done || seconds < rec.best, power = !p.powers.includes(a.level.reward.id);
     rec.best = best ? seconds : rec.best; rec.done = true;
     if (power) p.powers.push(a.level.reward.id);
@@ -158,7 +168,7 @@ async function start(): Promise<void> {
   });
   $('#next').addEventListener('click', () => { const n = place && nextLevel(place); if (n && chooser()) void enter(n, run + 1); });
   $('#again').addEventListener('click', () => { if (place && chooser()) void enter(place, run + 1); });
-  $('#tolevels').addEventListener('click', () => { if (chooser()) showLevels(); else { levels.draw(false, true); panel('#levels', 'Choose a level'); } });
+  $('#tolevels').addEventListener('click', () => { if (chooser()) showLevels(); else { drawLevels(); panel('#levels', 'Choose a level'); } });
 
   // ---------- Pausing ----------
   // With two devices the world can't stop for one of them, so there the menu only lets go of the controls.
@@ -172,6 +182,9 @@ async function start(): Promise<void> {
   };
   const resume = () => { if (game.state === 'title' || away() || busy) return; if (game.state === 'pause') last = performance.now(); game.state = 'play'; (document.activeElement as HTMLElement | null)?.blur(); playing(true); };
   $('#pause').addEventListener('click', pause);
+  // A phone gives no click while another finger is down, or just after.
+  $('#pause').addEventListener('pointerup', (e) => { if (e.pointerType === 'touch') pause(); });
+  addEventListener('keydown', (e) => { if (e.code === 'Tab' && game.state === 'play' && !away() && !menu.open) { e.preventDefault(); if (mode === 'solo' && !e.repeat) otherHero(); } });
   addEventListener('keydown', (e) => { if (e.code === 'Escape' && game.state === 'play' && !away()) { e.preventDefault(); pause(); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { bank(); if (game.mode !== 'duo') pause(); } });
   addEventListener('pagehide', bank);
@@ -179,7 +192,7 @@ async function start(): Promise<void> {
   $('#resume').addEventListener('click', () => menu.close());
   $('#restart').addEventListener('click', () => { const p = place; if (p) void enter(p, run + 1); menu.close(); });
   $('#leavelevel').addEventListener('click', () => { showLevels(); menu.close(); });
-  $('#controls').addEventListener('click', () => editor.open());
+  $('#controls').addEventListener('click', () => { if (phone) $<HTMLDialogElement>('#touchhelp').showModal(); else editor.open(); });
   const showSound = () => { $('#sound').textContent = sound.on ? 'Sound on' : 'Sound off'; $('#sound').setAttribute('aria-pressed', String(sound.on)); };
   $('#sound').addEventListener('click', () => { sound.on = store.data.sound = !sound.on; store.save(); showSound(); });
   showSound();
@@ -231,18 +244,22 @@ async function start(): Promise<void> {
   hud.use(game);
   const play = $<HTMLButtonElement>('#play');
   play.disabled = $<HTMLButtonElement>('#two').disabled = $<HTMLButtonElement>('#bycode').disabled = false;
-  play.textContent = phone ? 'Single player' : 'Same keyboard';
+  play.textContent = 'Single player';
   play.focus({ preventScroll: true });
-  play.addEventListener('click', () => { mode = phone ? 'solo' : 'split'; showLevels(); });
+  play.addEventListener('click', () => { mode = 'solo'; showLevels(); });
   $('#levelsback').addEventListener('click', () => {
-    if (mode === 'duo') { place = null; lobby.session.leave(); mode = phone ? 'solo' : 'split'; }
+    if (mode === 'duo') { place = null; lobby.session.leave(); mode = 'solo'; }
     panel('#front'); play.focus({ preventScroll: true });
   });
 
   const tick = (now: number) => {
     game.frame((now - last) / 1000); last = now;
     if (mode === 'duo' && now - sent > 48) share();
-    if (game.state !== 'title' && !away()) hud.update(game.mode === 'split', [keyboard.element[0].progress, keyboard.element[1].progress]);
+    if (game.state !== 'title' && !away()) {
+      // With one hero to play, either player's keys charge the burst.
+      const [a, b] = [keyboard.element[0].progress, keyboard.element[1].progress], most = Math.max(a, b), split = game.mode === 'split';
+      hud.update(split, split ? [a, b] : [most, most]);
+    }
   };
   // The automatic tests drive the clock themselves.
   if (query.has('test')) {

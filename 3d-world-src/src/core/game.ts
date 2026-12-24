@@ -1,7 +1,7 @@
 import { DirectionalLight, InstancedMesh, Light, type Material, Mesh, Scene, type Texture } from 'three';
 import type { Adventure } from '../adventure/adventure';
 import { SLIMES } from '../adventure/shrineRun';
-import { boonsOf } from '../adventure/upgrades';
+import { boonsOf, freshProgress } from '../adventure/upgrades';
 import { FollowCamera } from '../cameras/followCamera';
 import type { HeroParts } from '../characters/assets';
 import { HeroModel } from '../characters/model';
@@ -56,7 +56,7 @@ export class Game {
 
   constructor(private o: GameOptions) {
     const { physics, save, parts, place, phone } = o, scope = (this.scope = o.events.scope()), { events } = scope, common = { physics, events, mode: o.mode, hero: o.hero, host: o.host };
-    const boons = boonsOf(save.progress);
+    const boons = boonsOf('level' in place ? save.progress : { ...save.progress, upgrades: freshProgress().upgrades }); // upgrades are for levels
     if ('level' in place) {
       const { level } = place, found = new Set(save.progress.levels[level.id]?.gems ?? []);
       this.sim = new Sim({ ...common, place, boons, found });

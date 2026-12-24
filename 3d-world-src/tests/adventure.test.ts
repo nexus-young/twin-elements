@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boonsOf, buy, freshProgress, isOpen, readProgress, UPGRADES, swapCoins } from '../src/adventure/upgrades';
+import { boonsOf, buy, freshProgress, isOpen, readProgress, UPGRADES, earn, expire, GEMS_LAST, purseOf, swapCoins, useUp } from '../src/adventure/upgrades';
 import { ATTACKS } from '../src/combat/attacks';
 import { Vitals } from '../src/combat/vitals';
 import { ALL_ELEMENTS, type ElementId } from '../src/core/types';
@@ -193,13 +193,25 @@ describe('gems, upgrades and progress', () => {
     r.put(1, 20, 0); r.put(0, 0, 5, 'fire'); r.run(0.2); expect(a.gemsLeft.size).toBe(1); r.sim.heroes[0].setElement('earth'); r.run(0.2); expect(a.gemsLeft.size).toBe(0); expect(a.purse).toBe(3); expect([...a.newGems]).toEqual(['g']);
   });
   it('upgrades cost gems, have a limit and do what they say', () => {
-    const p = freshProgress(); p.purse = 24; expect(buy(p, 'heart')).toBe(false); p.purse = 1000;
+    const p = freshProgress(); earn(p, 24); expect(buy(p, 'heart')).toBe(false); earn(p, 976);
     for (const u of UPGRADES) { u.costs.forEach(() => expect(buy(p, u.id)).toBe(true)); expect(buy(p, u.id)).toBe(false); }
     const b = boonsOf(p); expect(b.health).toBe(160); expect(b.might).toBeCloseTo(1.36); expect(b.burstRest).toBeCloseTo(2.2); expect(b.bond).toBeCloseTo(1.6);
   });
+  it('gems run out after 24 hours, and the oldest are spent first', () => {
+    const p = freshProgress(), hour = 3600e3, t = 1e12; earn(p, 20, t); earn(p, 5, t + 1000); earn(p, 30, t + 5 * hour); expect(p.lots).toEqual([[25, t], [30, t + 5 * hour]]);
+    expect(buy(p, 'might')).toBe(true); expect(p.lots).toEqual([[25, t + 5 * hour]]);
+    expire(p, t + 5 * hour + GEMS_LAST - 1); expect(purseOf(p)).toBe(25); expire(p, t + 5 * hour + GEMS_LAST); expect(purseOf(p)).toBe(0);
+  });
+  it('old saves keep their gems for a day, and a clock that was set back gains nothing', () => {
+    const t = 1e12; expect(readProgress({ purse: 40 }, LEVELS, t).lots).toEqual([[40, t]]);
+    expect(readProgress({ lots: [[7, t + 9e9], [3, t - GEMS_LAST], ['x', 1], 4, [2, t - 5]] }, LEVELS, t).lots).toEqual([[2, t - 5], [7, t]]);
+  });
+  it('upgrades are gone after the level, and gems, powers and coins stay', () => {
+    const p = freshProgress(); earn(p, 30); p.coins = 5; p.powers = ['wind']; buy(p, 'heart'); expect(boonsOf(p).health).toBe(120); useUp(p); expect(boonsOf(p)).toMatchObject({ health: 100, wind: true }); expect([purseOf(p), p.coins]).toEqual([5, 5]);
+  });
   it('ten coins make one gem, and the rest stay', () => {
-    const p = freshProgress(); p.coins = 9; expect(swapCoins(p)).toBe(0); expect(p).toMatchObject({ coins: 9, purse: 0 });
-    p.coins = 47; expect(swapCoins(p, 1)).toBe(1); expect(p).toMatchObject({ coins: 37, purse: 1 }); expect(swapCoins(p)).toBe(3); expect(p).toMatchObject({ coins: 7, purse: 4 });
+    const p = freshProgress(); p.coins = 9; expect(swapCoins(p)).toBe(0); expect([p.coins, purseOf(p)]).toEqual([9, 0]);
+    p.coins = 47; expect(swapCoins(p, 1)).toBe(1); expect([p.coins, purseOf(p)]).toEqual([37, 1]); expect(swapCoins(p)).toBe(3); expect([p.coins, purseOf(p)]).toEqual([7, 4]);
   });
   it('a stronger bond makes reactions hurt more', async () => {
     const loss = async (bond: number) => { const r = await rig(field(), 'split', { boons: { ...boonsOf(freshProgress()), bond } }); r.put(0, 0, 9); r.put(1, 1, 9); const m = spawn(r, 'oak'); struck(m, 'water', 0); const h = m.health; struck(m, 'fire', 0); return h - m.health; };
@@ -210,7 +222,7 @@ describe('gems, upgrades and progress', () => {
     p.levels.forest = { done: true, best: 99, gems: [] }; expect(order.map((id) => isOpen(p, order, id))).toEqual([true, true, false]);
   });
   it('a save comes back the same, and nonsense is dropped', () => {
-    const p = freshProgress(); p.purse = 12; p.coins = 34; p.powers = ['wind']; p.upgrades.might = 2; p.levels.temple = { done: true, best: 200, gems: [LEVELS[1]!.gems[0]!.id] };
+    const p = freshProgress(); earn(p, 12); p.coins = 34; p.powers = ['wind']; p.upgrades.might = 2; p.levels.temple = { done: true, best: 200, gems: [LEVELS[1]!.gems[0]!.id] };
     expect(readProgress(JSON.parse(JSON.stringify(p)), LEVELS)).toEqual(p);
     expect(readProgress({ purse: -4, coins: 2.5, upgrades: { heart: 77, might: 'x' }, powers: ['nope'], levels: { forest: { done: 'yes', best: null, gems: ['zzz'] }, mars: {} } }, LEVELS)).toEqual({ ...freshProgress(), upgrades: { heart: 3, might: 0, haste: 0, bond: 0 }, levels: { forest: { done: false, best: 0, gems: [] } } });
     for (const bad of [null, 5, 'x', []]) expect(readProgress(bad, LEVELS)).toEqual(freshProgress());

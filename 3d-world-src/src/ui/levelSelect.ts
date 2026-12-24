@@ -1,5 +1,5 @@
 import { HEARTS } from '../adventure/adventure';
-import { boonsOf, buy, isOpen, POWERS, UPGRADES, type Progress, RATE, swapCoins } from '../adventure/upgrades';
+import { boonsOf, buy, expire, GEMS_LAST, isOpen, POWERS, purseOf, UPGRADES, type Progress, RATE, swapCoins } from '../adventure/upgrades';
 import { LEVELS, levelOf } from '../levels';
 import type { LevelId } from '../levels/types';
 import { $, clockText } from './ui';
@@ -18,8 +18,8 @@ export class LevelSelect {
 
   /** `may` is off on the device of Player 2, who follows Player 1. */
   draw(may: boolean, duo: boolean): void {
-    const p = this.progress();
-    $('#levelsay').textContent = may ? 'Finish a level to open the next one. Gems pay for upgrades that help you both, and chests hold coins to swap for gems.' : 'Player 1 chooses the level. You can spend your gems meanwhile.';
+    const p = this.progress(); expire(p);
+    $('#levelsay').textContent = may ? 'Finish a level to open the next one. Chests hold coins to swap for gems.' : 'Player 1 chooses the level. You can spend your gems meanwhile.';
     $('#levelsback').textContent = duo ? 'Leave the game' : 'Back';
     $('#cards').replaceChildren(...LEVELS.map((l) => {
       const open = isOpen(p, ORDER, l.id), done = p.levels[l.id], card = this.card(l.id, l.name, l.about), state = make('span', 'state');
@@ -30,7 +30,9 @@ export class LevelSelect {
       if (open) { const gems = make('span', 'state'); gems.append(make('i', 'gem'), `${done?.gems.length ?? 0} of ${l.gems.length} gems`); card.append(gems); }
       return card;
     }), (() => { const c = this.card('island', 'Seven Shrines', 'Wake as many pillars as you can in 3 minutes. Slimes join in!'), best = this.best(); c.disabled = !may; c.append(make('span', 'state', 'Timed challenge')); if (best) c.append(make('span', 'state', `Best: ${best} pillar${best === 1 ? '' : 's'}`)); return c; })());
-    $('#purse').textContent = String(p.purse); $('#purseCoins').textContent = String(p.coins);
+    $('#purse').textContent = String(purseOf(p));
+    const [first] = p.lots, wait = first ? Math.max(1, Math.ceil((first[1] + GEMS_LAST - Date.now()) / 60e3)) : 0;
+    $('#lasting').textContent = `Upgrades last for the next level you play. Gems last 24 hours.${first ? ` ${first[0]} run${first[0] === 1 ? 's' : ''} out in ${wait >= 60 ? `${Math.floor(wait / 60)} h ` : ''}${wait % 60} min.` : ''}`; $('#purseCoins').textContent = String(p.coins);
     const all = Math.floor(p.coins / RATE);
     $<HTMLButtonElement>('#swap1').disabled = !all; $('#swapall').hidden = all < 2; $('#swapall').textContent = `Swap ${all * RATE} coins for ${all} gems`;
     for (const [q, most] of [['#swap1', 1], ['#swapall', Infinity]] as const) $(q).onclick = () => { if (swapCoins(p, most)) { this.save(); this.draw(may, duo); ($<HTMLButtonElement>(q).disabled || $(q).hidden ? $('#levelsback') : $(q)).focus({ preventScroll: true }); } };
@@ -40,7 +42,7 @@ export class LevelSelect {
       u.costs.forEach((_, n) => pips.append(make('i', n < have ? 'on' : '')));
       if (cost === undefined) price.textContent = 'Full'; else price.append(make('i', 'gem'), String(cost));
       b.append(u.name, make('small', '', u.about), pips, price);
-      b.disabled = cost === undefined || p.purse < cost;
+      b.disabled = cost === undefined || purseOf(p) < cost;
       b.setAttribute('aria-label', `${u.name}: ${u.about}. Level ${have} of ${u.costs.length}. ${cost === undefined ? 'Full' : `Costs ${cost} gems`}`);
       b.addEventListener('click', () => { if (buy(p, u.id)) { this.save(); this.draw(may, duo); $(`[data-upgrade=${u.id}]`).focus(); } });
       return b;
@@ -62,9 +64,9 @@ export interface Result { place: LevelId; seconds: number; best: boolean; gems: 
 const list = (rows: [string, string][]): void => $('#resultlist').replaceChildren(...rows.map(([t, d]) => { const box = document.createElement('div'); box.append(make('dt', '', t), make('dd', '', d)); return box; }));
 
 /** What was reached in the pillar challenge. `best` is the best result so far, this one included. */
-export function showRun(r: { points: number; best: number; record: boolean; slimes: number; hearts: number; won: number }, may: boolean): void {
+export function showRun(r: { points: number; best: number; record: boolean; slimes: number; hearts: number }, may: boolean): void {
   $('#resultname').textContent = r.record ? 'Your best result so far!' : r.points ? `You woke ${r.points} pillar${r.points === 1 ? '' : 's'}.` : 'Hold your burst beside a pillar of the same element to wake it.';
-  list([['Pillars', String(r.points)], ['Best', String(r.best)], ['Slimes beaten', String(r.slimes)], ['Hearts left', `${r.hearts} of ${HEARTS}`], ['Gems earned', `+${r.won}`]]);
+  list([['Pillars', String(r.points)], ['Best', String(r.best)], ['Slimes beaten', String(r.slimes)], ['Hearts left', `${r.hearts} of ${HEARTS}`]]);
   $('#resultpower').hidden = $('#next').hidden = true; $('#again').hidden = !may;
 }
 
