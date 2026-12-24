@@ -1,8 +1,9 @@
 // Plays the built site in real Chrome: npm run build && npm run e2e
 // Screenshots go to e2e/shots. Pass a word to run only the groups whose name holds it.
 import { devices } from 'playwright-core';
-import { mkdirSync } from 'node:fs';
-import { serve } from './site.mjs';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { serve, stale } from './site.mjs';
 
 const SHOTS = new URL('./shots/', import.meta.url).pathname;
 mkdirSync(SHOTS, { recursive: true });
@@ -205,6 +206,16 @@ const groups = {
     await win(); check('levels: the upgrade is used up after the level', await p.evaluate(() => store.data.progress.upgrades.heart === 0)); await p.click('#next'); await p.waitForFunction(() => game.adventure?.level.id === 'volcano'); await win();
     check('levels: after the last one there is no Next', !await p.isVisible('#next') && /Ember crown/.test(await p.innerText('#resultpower'))); await p.click('#tolevels'); check('levels: all three are done', await p.locator('#cards .done').count() === 3); await shot(p, 'level-all-done');
     check('levels: no errors', !p.errors.length, p.errors.join()); await p.context().close();
+  },
+  async 'home: updates arrive by themselves'() {
+    const now = readFileSync(new URL('../../index.html', import.meta.url), 'utf8'); stale.time = new Date(Date.now() - 3600e3); stale.files[''] = now.replace(/<button id="account"[^]*?<\/dialog>/, '');
+    const context = await browser.newContext({ viewport: { width: 1280, height: 720 } }), page = await context.newPage(); await page.goto(SITE); await page.waitForTimeout(500);
+    check('home: the old page had no Log in button', await page.locator('#account').count() === 0); let loads = 0; page.on('load', () => loads++);
+    stale.time = new Date(); stale.files = {}; await page.goto('about:blank'); await page.goto(SITE); await page.locator('#account').waitFor({ timeout: 8000 }); await page.waitForTimeout(1500);
+    check('home: a kept old page is replaced by the new one', await page.innerText('#account') === 'Log in' && loads <= 3, `${loads} loads`); stale.time = undefined;
+    for (const [file, links] of [['index.html', ['home/account.js', 'home/home.css']], ['home/home-button.js', ['home/account.js']], ['3d-world/index.html', ['home/account.js']]]) for (const l of links) {
+      const v = createHash('sha256').update(readFileSync(new URL(`../../${l}`, import.meta.url))).digest('hex').slice(0, 8); check(`home: ${file} asks for this version of ${l}`, readFileSync(new URL(`../../${file}`, import.meta.url), 'utf8').includes(`${l}?v=${v}`)); }
+    await context.close();
   },
   async 'account: usernames and saved progress'() {
     // SAVES=http://127.0.0.1:9100 plays against Firebase's own emulator. Otherwise a stand-in answers the way Firebase does.

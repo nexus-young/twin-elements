@@ -7,6 +7,8 @@ import { extname, join } from 'node:path';
 const ROOT = new URL('../../', import.meta.url).pathname;
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/json' };
 // Served under /twin-elements/, as on GitHub Pages.
+/** Lets a check serve an older site: file contents by path, and the time of that version. */
+export const stale = { files: {}, time: undefined };
 const server = http.createServer((q, r) => {
   let path = decodeURIComponent(new URL(q.url, 'http://x').pathname);
   if (!path.startsWith('/twin-elements/')) { r.statusCode = 404; return r.end(); }
@@ -14,6 +16,9 @@ const server = http.createServer((q, r) => {
   if (existsSync(file) && statSync(file).isDirectory()) file = join(file, 'index.html');
   if (!existsSync(file)) { r.statusCode = 404; return r.end(); }
   r.setHeader('content-type', TYPES[extname(file)] ?? 'application/octet-stream');
+  // Browsers keep files for ten minutes there.
+  r.setHeader('cache-control', 'max-age=600'); r.setHeader('last-modified', (stale.time ?? statSync(file).mtime).toUTCString());
+  const old = stale.files[path.slice('/twin-elements/'.length)]; if (old !== undefined) return r.end(old);
   createReadStream(file).pipe(r);
 });
 

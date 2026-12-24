@@ -55,12 +55,34 @@
   const listeners = [], say = (s) => { state = s; for (const f of listeners) f(); };
   const remember = (name, { a, b, n }, etag) => put(USER, JSON.stringify({ name, a, b, n, etag }));
 
+  /** Whether nobody is in the middle of something, so that the page may start again. */
+  const idle = () => {
+    if (/join/.test(location.hash) || document.querySelector('dialog[open]')) return false;
+    const world = document.querySelector('#front');
+    if (world) return world.checkVisibility();
+    return !document.querySelector('#gohome') || (document.querySelector('#home')?.hidden === false && !!document.querySelector('#play')?.hidden);
+  };
+
+  /** Browsers keep pages for some minutes. If the site has a newer one than this, fetch it and show it. */
+  const update = async () => {
+    try {
+      const page = location.href.split('#')[0], r = await fetch(page, { method: 'HEAD', cache: 'no-store' });
+      const theirs = Date.parse(r.headers.get('Last-Modified') ?? ''), mine = Date.parse(document.lastModified);
+      // Files of one update can differ by some seconds. A page starts again only once for each update.
+      if (!r.ok || !(theirs > mine + 30000) || sessionStorage.getItem('twin-elements-update') === String(theirs)) return;
+      const files = [...document.querySelectorAll('script[src],link[rel=stylesheet]')].map((e) => e.src || e.href).filter((f) => f.startsWith(location.origin));
+      await Promise.all([page, ...files].map((f) => fetch(f, { cache: 'reload' })));
+      if (!idle()) return;
+      sessionStorage.setItem('twin-elements-update', String(theirs)); location.reload();
+    } catch { /* offline, or a file is missing: the page works as it is */ }
+  };
+
   /** The save in this browser changed under the page. 3D World reads it again, and the 2D game starts again unless somebody is playing. */
   const changed = () => {
     waiting = false;
     if (!dispatchEvent(new CustomEvent('twin-save', { cancelable: true }))) return;
     if (!document.querySelector('#gohome')) return;
-    if (document.querySelector('#home')?.hidden === false && document.querySelector('#play')?.hidden) location.reload(); else waiting = true;
+    if (idle()) location.reload(); else waiting = true;
   };
   const apply = ({ a, b }) => {
     const now = live(), news = !same(now.a, a) || !same(now.b, b);
@@ -136,6 +158,8 @@
     apply(next); return '';
   };
 
+  void update();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void update(); });
   if (DB) {
     if (user()) void sync(true);
     setInterval(() => { if (waiting) changed(); if (news()) void sync(); }, 5000);
@@ -157,7 +181,7 @@
     let sure = null;
     const draw = () => {
       const u = DB ? user() : null;
-      button.lastElementChild.textContent = u ? u.name : DB ? 'Log in' : 'Progress'; button.hidden = false;
+      button.lastElementChild.textContent = u ? u.name : DB ? 'Log in' : 'Progress';
       $('#progresstitle').textContent = u ? u.name : DB ? 'Save your progress' : 'Your progress';
       $('#out').hidden = !DB || !!u; $('#in').hidden = !u; $('#state').textContent = state || 'Progress saved';
       $('#sure').hidden = !sure; $('#restarts').hidden = !!sure;

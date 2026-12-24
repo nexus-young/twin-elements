@@ -13,5 +13,5 @@ body:has(#play:not([hidden]) #box[hidden]) #gohome{display:none}`;
   document.head.append(style);
   document.body.prepend(link);
   // Keeps the progress of a player who logged in on the homepage.
-  const saves = document.createElement('script'); saves.src = 'home/account.js'; document.body.append(saves);
+  const saves = document.createElement('script'); saves.src = 'home/account.js?v=a43bc02a'; document.body.append(saves);
 }
