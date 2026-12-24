@@ -32,7 +32,6 @@ h2{font-size:34px;margin-bottom:6px}
 .pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:0 14px 18px}.pick button{padding-inline:6px}.pick button+button{background:var(--gold)}
 .stars{display:flex;flex:none}.stars svg{width:20px;height:20px;fill:#2a292e;stroke:var(--ink);stroke-width:1.5}.stars .on{fill:var(--gold)}.stars.big{justify-content:center;gap:8px}.stars.big svg{width:64px;height:64px}
 .part{font-size:24px;margin-top:26px}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:24px;align-items:center;background:#3a2358;border:4px solid var(--ink);border-radius:18px;overflow:hidden}.two canvas{width:100%;height:300px;display:block}.two>div{padding:18px 24px}.two p{margin:10px 0}
 .how{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:36px}
 .how ul{list-style:none;margin:12px 0 0;padding:0}.how li{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;padding:10px 0;border-top:2px solid #45444a}
 .how b{color:#fff;font-weight:800;font-size:19px;display:block;line-height:1.2}
@@ -73,7 +72,6 @@ button:disabled{filter:saturate(.3) brightness(.8);cursor:default}
 #tips{display:block;position:absolute;top:calc(62px + 56.25vw + 8px);left:0;right:0;margin:0;padding:0 16px 0 32px;font-size:15px;line-height:1.35;color:#d8d3c8;max-height:calc(100dvh - 62px - 56.25vw - 262px);overflow:hidden}
 #play{--swap:112px;--jump:72px}#swap{right:26px;bottom:44px}#jump{right:46px;bottom:calc(44px + var(--swap) + 10px)}#stick{left:104px;top:calc(100% - 104px)}
 }
-@media(max-width:760px){.two canvas{height:210px}}
 @media(orientation:landscape) and (max-height:480px){#lobby{padding-top:8px}.who canvas{height:34vh}.who{margin:8px 0}}
 /* Landing page. --u is one pixel of the original picture: 1907 wide, or the 660 in the middle of it on narrow screens. */
 body{background:#211d38 url(stone.webp) center top/1760px auto}
@@ -112,7 +110,6 @@ main .head h2{font-size:calc(42*var(--u));margin:0 0 calc(4*var(--u))}.head p{ma
 .levels canvas{border-color:#120f20}
 .stars svg{fill:#1d1a30}
 .head+.part{margin-top:12px}
-.two{background:linear-gradient(100deg,#3b2468,#1f2f66);border:3px solid #f0a92c}.two .part{margin-top:0}
 .how{background:#1b172dd9;border:3px solid #120f20;box-shadow:0 0 0 1px #57508a;border-radius:18px;padding:26px 28px}.how li{border-color:#3d3862}
 #box section{background:#33304f}
 @container (max-width:1119px){
@@ -174,8 +171,7 @@ main .head h2{font-size:calc(42*var(--u));margin:0 0 calc(4*var(--u))}.head p{ma
 <p id="claudeonly" hidden></p></div></div>
 <div id="menu" hidden><main><div class="top"><h2><img src="emblem.webp" alt="" width="58" height="58" class="em">Pick a level</h2><button id="tolobby">Characters</button></div><p style="margin:6px 0 0">Either of you can choose. Stars are for reaching both doors, finding every gem and never falling.</p>
 <h3 class="part">Part 1</h3><ol id="levels" class="levels"></ol>
-<div class="two"><canvas id="crew" role="img" aria-label="The new forms: Dendro, Electro Fire Boy, Electro Water Girl and Cryo"></canvas><div><h2 class="part">Part 2</h2><p>Twelve harder levels with moving enemies. The element button now cycles three forms: Fire, Earth, Dendro or Water, Air, Cryo.</p><p><b>Turn Electro:</b> stand side by side and both double tap the element button at the same time. It lasts 10 seconds. One more tap drops you back to Fire or Water early.</p></div></div>
-<ol id="levels2" class="levels"></ol></main></div>
+<h3 class="part">Part 2</h3><ol id="levels2" class="levels"></ol></main></div>
 <div id="play" hidden><div id="stage"><canvas id="game" role="img" aria-label="Game board"></canvas></div><ul id="tips"></ul>
 <div id="stick" aria-hidden="true"><div id="knob"></div></div><button id="jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5.500 11.500L12 5l6.500 6.500"/></svg></button><button id="swap"><canvas width="240" height="240"></canvas></button><span id="swapname" aria-live="polite"></span>
 <div id="tools"><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button><button id="restart" aria-label="Restart level"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 3v5h-5"/></svg></button><button id="mute" aria-pressed="true" aria-label="Sound on"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="w" d="M16.500 9a4 4 0 0 1 0 6"/><path class="x" d="M17 9.500l5 5M22 9.500l-5 5"/></svg></button></div>
@@ -932,10 +928,6 @@ function react(e){
   if(e.type=='land')f.burst(e.x,e.y,['#b9b1a0'],5,1.6,.02);
 }
 const star=(on)=>`<svg viewBox="0 0 24 24" class="${on?'on':''}" aria-hidden="true"><path d="M12 2l3 6.6 7.2.8-5.4 4.9 1.5 7.1-6.3-3.6-6.3 3.6 1.5-7.1L1.8 9.4 9 8.6z"/></svg>`;
-function crew(){   // the new forms, above Part 2
-  const p=$('#crew'),r=p.getBoundingClientRect();if(!r.width)return;const d=Math.min(devicePixelRatio||1,2),W=r.width,H=r.height;p.width=W*d;p.height=H*d;const c=p.getContext('2d');c.scale(d,d);wall(c,W,H,.8);
-  const s=Math.min(W/1750,(H-34)/640);[['dendro',0],['electro',0],['electro',1],['cryo',1]].forEach(([el,who],i)=>{const x=W*[.14,.38,.62,.86][i],y=H-24,g=c.createRadialGradient(x,y-300*s,20*s,x,y-300*s,400*s);g.addColorStop(0,COL[el]+'77');g.addColorStop(1,COL[el]+'00');c.fillStyle=g;c.fillRect(0,0,W,H);c.fillStyle='rgba(0,0,0,.45)';c.beginPath();c.ellipse(x,y,120*s,18*s,0,0,TAU);c.fill();hero(c,el,x,y,s,{who,t:i*1.7+2});});
-}
 </script>
 <script>
 // ---------- Two phones, one game ----------
@@ -1156,7 +1148,7 @@ function show(){
   const v=screen(),from=G.state;G.state=v;
   for(const id of ['home','lobby','menu','play'])$('#'+id).hidden=id!=v;
   if(v!='play'){Lock.end();G.W=null;G.done=false;drop();}
-  if(v!=from){scrollTo(0,0);if(v=='menu'){cards();setTimeout(()=>{if(G.state=='menu')crew();},300);}}   // pictures wait until the partner has been told
+  if(v!=from){scrollTo(0,0);if(v=='menu'){cards();}}   // pictures wait until the partner has been told
   if(v=='home')homeUi();if(v=='lobby')lobbyUi();
   if(v=='play'){
     if(Lock.e!=S.cmd.e)start();
@@ -1223,7 +1215,7 @@ function size(){
   if(cv.width!=w||!layer){cv.width=w;cv.height=h;layer=paper(G.W,w);}
 }
 function paper(W,w){const l=document.createElement('canvas');l.width=w;l.height=Math.round(w*9/16);const c=l.getContext('2d');c.scale(w/1280,w/1280);stone(c,W);return l;}
-addEventListener('resize',()=>{drop();if(G.state=='play')size();if(G.state=='menu')crew();});
+addEventListener('resize',()=>{drop();if(G.state=='play')size();});
 function hud(c,W){
   for(const p of W.players){
     const dir=p.i?-1:1,x=p.i?1262:18,els=W.def.part2?[...W.cycle[p.i],'electro']:W.cycle[p.i],gap=W.def.part2?36:42;
@@ -1296,7 +1288,7 @@ async function connect(){
 }
 setInterval(()=>{if(S.link instanceof DirectLink&&S.code){share();changed();}},500);   // a direct link has to notice silence by itself
 show();connect();
-Promise.all([loadHeads(),Promise.race([document.fonts?.load?.('800 20px "Baloo 2"').catch(()=>{}),new Promise(r=>setTimeout(r,1500))])]).then(()=>{face='';thumbs.length=0;if(G.state=='menu'){cards();crew();}
+Promise.all([loadHeads(),Promise.race([document.fonts?.load?.('800 20px "Baloo 2"').catch(()=>{}),new Promise(r=>setTimeout(r,1500))])]).then(()=>{face='';thumbs.length=0;if(G.state=='menu'){cards();}
   document.querySelectorAll('.who canvas').forEach((c,i)=>{const x=c.getContext('2d'),g=x.createRadialGradient(150,165,20,150,165,150);g.addColorStop(0,COL[TAG[i]]+'88');g.addColorStop(1,COL[TAG[i]]+'00');x.fillStyle=g;x.fillRect(0,0,300,320);hero(x,TAG[i],150,306,.52,{who:i,t:1});});
   requestAnimationFrame(frame);});
 </script>
